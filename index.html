@@ -1,0 +1,2410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>DriveEase — Premium Car Rentals</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+/* ═══════════════════════════════════════════════════
+   RESET & TOKENS
+═══════════════════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#07070f;
+  --surface:#0f0f1a;
+  --surface2:#181828;
+  --surface3:#1f1f32;
+  --border:#252538;
+  --border2:#2e2e48;
+  --gold:#e8c06a;
+  --gold2:#c9a84c;
+  --gold-glow:rgba(232,192,106,.15);
+  --red:#e86a6a;
+  --green:#5fd68a;
+  --blue:#6ab4e8;
+  --text:#eeeef8;
+  --muted:#7070a0;
+  --muted2:#4a4a70;
+  --radius:14px;
+  --radius-sm:8px;
+  --t:.22s cubic-bezier(.4,0,.2,1);
+}
+html{scroll-behavior:smooth}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+h1,h2,h3,h4,h5{font-family:'Syne',sans-serif;font-weight:700}
+a{text-decoration:none;color:inherit}
+button{cursor:pointer;font-family:'DM Sans',sans-serif;border:none;outline:none}
+input,select,textarea{font-family:'DM Sans',sans-serif;outline:none;border:none}
+img{display:block;max-width:100%}
+.hidden{display:none!important}
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:var(--surface)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+
+/* ═══════════════════════════════════════════════════
+   NAVBAR
+═══════════════════════════════════════════════════ */
+#navbar{
+  position:fixed;inset:0 0 auto;z-index:900;
+  height:64px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 2rem;
+  background:rgba(7,7,15,.88);backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border);
+}
+.nav-brand{display:flex;align-items:center;gap:.6rem;font-family:'Syne',sans-serif;font-size:1.35rem;font-weight:800;cursor:pointer}
+.nav-brand i{color:var(--gold);font-size:1.5rem}
+.nav-brand span{color:var(--gold)}
+.nav-links{display:flex;align-items:center;gap:.2rem}
+.nav-btn{
+  background:none;color:var(--muted);font-size:.88rem;font-weight:500;
+  padding:.45rem .9rem;border-radius:var(--radius-sm);transition:var(--t);
+}
+.nav-btn:hover,.nav-btn.active{color:var(--text);background:var(--surface2)}
+.nav-btn.login{background:var(--surface2);border:1px solid var(--border2);color:var(--text)}
+.nav-btn.signup{background:var(--gold);color:#07070f;font-weight:700}
+.nav-btn.signup:hover{background:var(--gold2)}
+.nav-btn.logout{background:rgba(232,106,106,.1);color:var(--red);border:1px solid rgba(232,106,106,.25)}
+.nav-btn.logout:hover{background:rgba(232,106,106,.18)}
+#nav-greeting{font-size:.88rem;color:var(--gold);font-weight:600;padding:.45rem .9rem}
+
+/* ═══════════════════════════════════════════════════
+   PAGE SYSTEM
+═══════════════════════════════════════════════════ */
+.page{display:none;min-height:100vh;padding-top:64px}
+.page.active{display:block}
+.page-hero{
+  padding:3.5rem 2rem 2rem;text-align:center;
+  background:linear-gradient(180deg,var(--surface) 0%,transparent 100%);
+}
+.page-hero h1{font-size:clamp(1.8rem,3vw,2.5rem);margin-bottom:.5rem}
+.page-hero p{color:var(--muted);font-size:1rem}
+
+/* ═══════════════════════════════════════════════════
+   HOME PAGE
+═══════════════════════════════════════════════════ */
+#page-home{background:var(--bg);position:relative;overflow:hidden}
+.home-grid-bg{
+  position:absolute;inset:0;
+  background-image:linear-gradient(var(--border) 1px,transparent 1px),
+                   linear-gradient(90deg,var(--border) 1px,transparent 1px);
+  background-size:64px 64px;opacity:.25;pointer-events:none;
+}
+.home-glow{
+  position:absolute;top:5%;left:50%;transform:translateX(-50%);
+  width:700px;height:500px;border-radius:50%;
+  background:radial-gradient(ellipse,rgba(232,192,106,.1) 0%,transparent 65%);
+  pointer-events:none;
+}
+.hero-section{
+  position:relative;z-index:1;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:calc(100vh - 64px);padding:4rem 2rem;text-align:center;
+}
+.hero-badge{
+  display:inline-flex;align-items:center;gap:.5rem;
+  background:var(--gold-glow);border:1px solid rgba(232,192,106,.28);
+  color:var(--gold);font-size:.75rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  padding:.38rem 1rem;border-radius:50px;margin-bottom:2rem;
+}
+.hero-h1{font-size:clamp(2.8rem,6.5vw,5.5rem);line-height:1.08;margin-bottom:1.5rem}
+.hero-h1 .accent{
+  background:linear-gradient(120deg,var(--gold),#f5e090,var(--gold2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.hero-sub{color:var(--muted);font-size:1.1rem;max-width:500px;line-height:1.75;margin-bottom:2.8rem}
+.hero-btns{display:flex;gap:1rem;flex-wrap:wrap;justify-content:center}
+
+.btn-gold{
+  display:inline-flex;align-items:center;gap:.55rem;
+  background:var(--gold);color:#07070f;font-weight:700;font-family:'Syne',sans-serif;
+  padding:.82rem 2rem;border-radius:var(--radius);font-size:.95rem;
+  transition:var(--t);border:none;cursor:pointer;
+}
+.btn-gold:hover{background:var(--gold2);transform:translateY(-2px);box-shadow:0 10px 28px rgba(232,192,106,.28)}
+.btn-outline{
+  display:inline-flex;align-items:center;gap:.55rem;
+  background:var(--surface2);color:var(--text);font-weight:600;font-family:'Syne',sans-serif;
+  padding:.82rem 2rem;border-radius:var(--radius);font-size:.95rem;
+  transition:var(--t);border:1px solid var(--border2);cursor:pointer;
+}
+.btn-outline:hover{border-color:var(--gold);color:var(--gold);transform:translateY(-2px)}
+
+.stats-strip{
+  display:flex;gap:5rem;justify-content:center;
+  margin-top:5rem;flex-wrap:wrap;
+}
+.stat-item .num{font-family:'Syne',sans-serif;font-size:2.4rem;font-weight:800;color:var(--gold)}
+.stat-item .lbl{font-size:.82rem;color:var(--muted);margin-top:.3rem}
+
+.features-wrap{background:var(--surface);border-top:1px solid var(--border);padding:5rem 2rem}
+.features-inner{max-width:1150px;margin:0 auto}
+.section-tag{font-size:.72rem;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);margin-bottom:.8rem}
+.section-title{font-size:clamp(1.7rem,2.8vw,2.6rem);margin-bottom:.9rem}
+.section-sub{color:var(--muted);font-size:1rem;max-width:460px;line-height:1.72;margin-bottom:3rem}
+.feat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1.4rem}
+.feat-card{
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--radius);padding:1.8rem;transition:var(--t);
+}
+.feat-card:hover{border-color:var(--gold);transform:translateY(-4px);box-shadow:0 14px 36px rgba(0,0,0,.4)}
+.feat-icon{
+  width:48px;height:48px;border-radius:10px;
+  background:var(--gold-glow);border:1px solid rgba(232,192,106,.2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.3rem;color:var(--gold);margin-bottom:1.1rem;
+}
+.feat-card h3{font-size:.98rem;margin-bottom:.5rem}
+.feat-card p{font-size:.84rem;color:var(--muted);line-height:1.6}
+
+/* ═══════════════════════════════════════════════════
+   CARS PAGE
+═══════════════════════════════════════════════════ */
+#page-cars{background:var(--bg)}
+.filters-row{
+  display:flex;gap:.8rem;align-items:center;justify-content:center;
+  padding:1.5rem 2rem;flex-wrap:wrap;max-width:900px;margin:0 auto;
+}
+.f-input{
+  background:var(--surface2);border:1px solid var(--border2);color:var(--text);
+  padding:.6rem 1rem;border-radius:var(--radius-sm);font-size:.88rem;min-width:170px;
+  transition:var(--t);
+}
+.f-input:focus{border-color:var(--gold)}
+.f-input option{background:var(--surface2)}
+
+.cars-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(295px,1fr));
+  gap:1.4rem;padding:1rem 2rem 4rem;max-width:1200px;margin:0 auto;
+}
+.car-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);overflow:hidden;display:flex;flex-direction:column;
+  transition:var(--t);
+}
+.car-card:hover{border-color:rgba(232,192,106,.4);transform:translateY(-5px);box-shadow:0 20px 48px rgba(0,0,0,.5)}
+.car-card.unavailable{opacity:.65}
+.car-img-wrap{position:relative;height:175px;overflow:hidden;background:var(--surface2);display:block}
+.car-img{width:100%;height:100%;object-fit:cover;transition:.4s ease}
+.car-card:hover .car-img{transform:scale(1.04)}
+.car-avail-badge{
+  position:absolute;top:.7rem;right:.7rem;
+  padding:.28rem .7rem;border-radius:50px;font-size:.7rem;font-weight:700;
+}
+.car-avail-badge.yes{background:rgba(95,214,138,.15);color:var(--green);border:1px solid rgba(95,214,138,.3)}
+.car-avail-badge.no{background:rgba(232,106,106,.15);color:var(--red);border:1px solid rgba(232,106,106,.3)}
+.car-body{padding:1.2rem;flex:1;display:flex;flex-direction:column}
+.car-name{font-size:1.05rem;font-weight:700;margin-bottom:.3rem}
+.car-meta-row{display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:.9rem}
+.car-meta-item{font-size:.78rem;color:var(--muted);display:flex;align-items:center;gap:.3rem}
+.car-meta-item i{color:var(--gold);font-size:.7rem}
+.car-tags{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.9rem}
+.tag{
+  padding:.25rem .65rem;border-radius:5px;font-size:.72rem;font-weight:600;
+  background:var(--gold-glow);border:1px solid rgba(232,192,106,.18);color:var(--gold);
+}
+.car-desc{font-size:.82rem;color:var(--muted);line-height:1.55;margin-bottom:1rem;flex:1}
+.car-footer{display:flex;align-items:center;justify-content:space-between;padding-top:1rem;border-top:1px solid var(--border)}
+.car-price{font-family:'Syne',sans-serif;font-size:1.25rem;font-weight:800}
+.car-price small{font-size:.72rem;color:var(--muted);font-weight:400;font-family:'DM Sans',sans-serif}
+.btn-rent{
+  background:var(--gold);color:#07070f;font-weight:700;font-family:'Syne',sans-serif;
+  padding:.48rem 1.1rem;border-radius:var(--radius-sm);font-size:.82rem;transition:var(--t);
+}
+.btn-rent:hover{background:var(--gold2);transform:translateY(-1px)}
+.btn-rent:disabled{background:var(--surface3);color:var(--muted2);cursor:not-allowed;transform:none}
+
+/* ═══════════════════════════════════════════════════
+   MY RENTALS PAGE (USER)
+═══════════════════════════════════════════════════ */
+#page-my-rentals{background:var(--bg);padding-bottom:5rem}
+.rentals-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));
+  gap:1.4rem;padding:2rem;max-width:1200px;margin:0 auto;
+}
+.rental-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);overflow:hidden;transition:var(--t);
+}
+.rental-card:hover{border-color:rgba(232,192,106,.3);transform:translateY(-3px);box-shadow:0 14px 36px rgba(0,0,0,.4)}
+.rental-img-row{display:flex;gap:.9rem;align-items:center;padding:1.1rem;border-bottom:1px solid var(--border)}
+.rental-img{width:72px;height:54px;border-radius:8px;object-fit:cover;background:var(--surface2);flex-shrink:0}
+.rental-img-info h3{font-size:.98rem;margin-bottom:.2rem}
+.rental-img-info p{font-size:.78rem;color:var(--muted)}
+.rental-details{padding:1.1rem}
+.rental-dates{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.5rem;margin-bottom:1rem}
+.rental-date-item{text-align:center;background:var(--surface2);border-radius:8px;padding:.6rem .5rem}
+.rental-date-item .val{font-family:'Syne',sans-serif;font-size:.82rem;font-weight:700;color:var(--text)}
+.rental-date-item .key{font-size:.65rem;color:var(--muted);margin-top:.2rem;text-transform:uppercase;letter-spacing:.05em}
+.rental-footer{display:flex;align-items:center;justify-content:space-between;padding-top:.9rem;border-top:1px solid var(--border)}
+.rental-price{font-family:'Syne',sans-serif;font-size:1.15rem;font-weight:800;color:var(--gold)}
+.rental-price small{font-size:.7rem;color:var(--muted);font-weight:400;font-family:'DM Sans',sans-serif;display:block}
+.btn-review{
+  background:var(--surface2);border:1px solid var(--border2);color:var(--text);
+  padding:.42rem .95rem;border-radius:var(--radius-sm);font-size:.8rem;font-weight:600;
+  transition:var(--t);display:flex;align-items:center;gap:.4rem;
+}
+.btn-review:hover{border-color:var(--gold);color:var(--gold)}
+.btn-review:disabled{opacity:.5;cursor:not-allowed;border-color:var(--border)}
+.rental-status{
+  display:inline-flex;align-items:center;gap:.35rem;
+  font-size:.72rem;font-weight:700;padding:.25rem .6rem;border-radius:50px;
+}
+.rental-status.active{background:rgba(106,180,232,.1);color:var(--blue);border:1px solid rgba(106,180,232,.25)}
+.rental-status.completed{background:rgba(95,214,138,.1);color:var(--green);border:1px solid rgba(95,214,138,.25)}
+
+/* ═══════════════════════════════════════════════════
+   REVIEWS PAGE
+═══════════════════════════════════════════════════ */
+#page-reviews{background:var(--bg);padding-bottom:5rem}
+.reviews-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));
+  gap:1.4rem;padding:2rem;max-width:1200px;margin:0 auto;
+}
+.review-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:1.4rem;transition:var(--t);
+}
+.review-card:hover{border-color:rgba(232,192,106,.3);transform:translateY(-3px)}
+.stars-row{display:flex;gap:.18rem;margin-bottom:.9rem}
+.star{font-size:1.1rem;transition:var(--t)}
+.star.filled{color:var(--gold)}
+.star.empty{color:var(--border2)}
+.review-text{font-size:.9rem;color:var(--text);line-height:1.65;margin-bottom:1rem;font-style:italic}
+.review-meta{display:flex;justify-content:space-between;align-items:center}
+.reviewer{display:flex;align-items:center;gap:.6rem}
+.avatar{
+  width:32px;height:32px;border-radius:50%;
+  background:var(--gold-glow);border:1px solid rgba(232,192,106,.3);
+  display:flex;align-items:center;justify-content:center;
+  font-size:.78rem;font-weight:700;color:var(--gold);font-family:'Syne',sans-serif;flex-shrink:0;
+}
+.reviewer-name{font-size:.82rem;font-weight:600}
+.reviewer-car{font-size:.72rem;color:var(--muted);margin-top:.1rem}
+.review-date{font-size:.72rem;color:var(--muted2)}
+
+/* ═══════════════════════════════════════════════════
+   ADMIN PAGE
+═══════════════════════════════════════════════════ */
+#page-admin{background:var(--bg)}
+.admin-wrap{display:grid;grid-template-columns:230px 1fr;min-height:calc(100vh - 64px)}
+.admin-side{
+  background:var(--surface);border-right:1px solid var(--border);
+  padding:1.8rem 1rem;
+}
+.admin-side-title{font-size:.68rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding:0 .5rem;margin-bottom:.8rem}
+.a-nav{
+  width:100%;display:flex;align-items:center;gap:.7rem;padding:.65rem .8rem;
+  border-radius:var(--radius-sm);font-size:.87rem;font-weight:500;color:var(--muted);
+  background:none;text-align:left;transition:var(--t);margin-bottom:.15rem;
+}
+.a-nav:hover{color:var(--text);background:var(--surface2)}
+.a-nav.active{background:var(--gold-glow);color:var(--gold);border:1px solid rgba(232,192,106,.18)}
+.a-nav i{width:18px;text-align:center;font-size:.85rem}
+.admin-main{padding:2.2rem;overflow-y:auto}
+.a-section{display:none}
+.a-section.active{display:block}
+.a-section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:2rem;flex-wrap:wrap;gap:1rem}
+.a-section-head h2{font-size:1.5rem}
+
+/* Add Car Form */
+.add-car-form{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:2rem;max-width:720px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.fg{margin-bottom:1rem}
+.fg label{display:block;font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:.45rem}
+.fg input,.fg select,.fg textarea{
+  width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--text);
+  padding:.7rem .9rem;border-radius:var(--radius-sm);font-size:.9rem;transition:var(--t);
+}
+.fg input:focus,.fg select:focus,.fg textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold-glow)}
+.fg select option{background:var(--surface)}
+.fg textarea{resize:vertical;min-height:75px}
+.fg.full{grid-column:1/-1}
+.btn-submit{
+  width:100%;padding:.82rem;border-radius:var(--radius-sm);font-size:.95rem;font-weight:700;
+  font-family:'Syne',sans-serif;background:var(--gold);color:#07070f;
+  transition:var(--t);margin-top:.5rem;
+}
+.btn-submit:hover{background:var(--gold2);transform:translateY(-1px)}
+
+/* Admin tables */
+.tbl-wrap{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--border)}
+.atbl{width:100%;border-collapse:collapse;font-size:.85rem}
+.atbl th{
+  background:var(--surface2);padding:.75rem 1rem;text-align:left;
+  font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);
+  border-bottom:1px solid var(--border);white-space:nowrap;
+}
+.atbl td{padding:.8rem 1rem;border-bottom:1px solid rgba(255,255,255,.035);vertical-align:middle}
+.atbl tr:last-child td{border-bottom:none}
+.atbl tr:hover td{background:rgba(255,255,255,.02)}
+.tbl-img{width:60px;height:44px;object-fit:cover;border-radius:6px;background:var(--surface2)}
+.pill{
+  display:inline-block;padding:.22rem .6rem;border-radius:50px;
+  font-size:.7rem;font-weight:700;
+}
+.pill.green{background:rgba(95,214,138,.1);color:var(--green);border:1px solid rgba(95,214,138,.25)}
+.pill.red{background:rgba(232,106,106,.1);color:var(--red);border:1px solid rgba(232,106,106,.25)}
+.pill.blue{background:rgba(106,180,232,.1);color:var(--blue);border:1px solid rgba(106,180,232,.25)}
+.pill.gold{background:var(--gold-glow);color:var(--gold);border:1px solid rgba(232,192,106,.25)}
+.btn-del{
+  background:rgba(232,106,106,.1);color:var(--red);border:1px solid rgba(232,106,106,.25);
+  padding:.32rem .75rem;border-radius:6px;font-size:.78rem;font-weight:600;transition:var(--t);
+}
+.btn-del:hover{background:rgba(232,106,106,.2)}
+.btn-sm{
+  background:var(--surface3);border:1px solid var(--border2);color:var(--text);
+  padding:.32rem .75rem;border-radius:6px;font-size:.78rem;font-weight:600;transition:var(--t);
+}
+.btn-sm:hover{border-color:var(--gold);color:var(--gold)}
+
+/* Admin review cards */
+.admin-reviews-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:1.2rem}
+.admin-review-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.3rem}
+.arc-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:.7rem}
+.arc-stars{display:flex;gap:.15rem}
+.arc-date{font-size:.72rem;color:var(--muted)}
+.arc-comment{font-size:.88rem;color:var(--text);font-style:italic;line-height:1.6;margin-bottom:.9rem}
+.arc-meta{font-size:.78rem;color:var(--muted);display:flex;flex-direction:column;gap:.3rem;border-top:1px solid var(--border);padding-top:.8rem}
+.arc-meta span i{color:var(--gold);width:14px}
+
+/* ═══════════════════════════════════════════════════
+   MODALS
+═══════════════════════════════════════════════════ */
+.overlay{
+  position:fixed;inset:0;z-index:1000;
+  background:rgba(0,0,0,.72);backdrop-filter:blur(5px);
+  display:flex;align-items:center;justify-content:center;padding:1rem;
+  opacity:0;pointer-events:none;transition:opacity var(--t);
+}
+.overlay.open{opacity:1;pointer-events:all}
+.modal{
+  background:var(--surface);border:1px solid var(--border2);border-radius:20px;
+  padding:2.2rem;width:100%;max-width:430px;position:relative;
+  transform:scale(.94) translateY(18px);transition:transform var(--t);
+}
+.overlay.open .modal{transform:scale(1) translateY(0)}
+.modal-xl{max-width:520px}
+.modal-close{
+  position:absolute;top:1.1rem;right:1.1rem;
+  background:var(--surface2);border:1px solid var(--border);color:var(--muted);
+  width:30px;height:30px;border-radius:7px;
+  display:flex;align-items:center;justify-content:center;font-size:.82rem;
+  transition:var(--t);
+}
+.modal-close:hover{color:var(--text);background:var(--border)}
+.modal h2{font-size:1.5rem;margin-bottom:.35rem}
+.modal .modal-sub{color:var(--muted);font-size:.88rem;margin-bottom:1.8rem}
+.role-pick{display:flex;gap:.7rem;margin-bottom:1.4rem}
+.role-btn{
+  flex:1;padding:.65rem;border-radius:var(--radius-sm);font-size:.88rem;font-weight:600;
+  background:var(--bg);border:1px solid var(--border2);color:var(--muted);
+  transition:var(--t);display:flex;align-items:center;justify-content:center;gap:.5rem;
+}
+.role-btn:hover{border-color:var(--gold);color:var(--text)}
+.role-btn.picked{background:var(--gold-glow);border-color:var(--gold);color:var(--gold)}
+.btn-full{
+  width:100%;padding:.8rem;border-radius:var(--radius-sm);font-size:.95rem;font-weight:700;
+  font-family:'Syne',sans-serif;background:var(--gold);color:#07070f;transition:var(--t);
+}
+.btn-full:hover{background:var(--gold2);transform:translateY(-1px)}
+.btn-full:disabled{background:var(--surface3);color:var(--muted2);cursor:not-allowed;transform:none}
+.modal-switch{text-align:center;font-size:.85rem;color:var(--muted);margin-top:1.1rem}
+.modal-switch a{color:var(--gold);font-weight:600;cursor:pointer}
+.modal-switch a:hover{text-decoration:underline}
+
+/* Booking modal */
+.price-box{
+  background:var(--bg);border:1px solid var(--border2);border-radius:var(--radius-sm);
+  padding:1.1rem;margin:1rem 0;
+}
+.price-row{display:flex;justify-content:space-between;align-items:center;font-size:.88rem;padding:.3rem 0;color:var(--muted)}
+.price-row.total{border-top:1px solid var(--border2);padding-top:.7rem;margin-top:.3rem;color:var(--text);font-weight:700}
+.price-row.total .val{font-size:1.3rem;color:var(--gold);font-family:'Syne',sans-serif}
+
+/* Star rating */
+.star-picker{display:flex;gap:.3rem;font-size:1.9rem;cursor:pointer;margin:.4rem 0}
+.sp-star{transition:transform .1s;color:var(--muted2)}
+.sp-star.on{color:var(--gold)}
+.sp-star:hover{transform:scale(1.15)}
+#rating-hint{font-size:.78rem;color:var(--muted);min-height:1.1rem;margin-bottom:.5rem}
+
+/* ═══════════════════════════════════════════════════
+   UTILS
+═══════════════════════════════════════════════════ */
+.empty-state{text-align:center;padding:5rem 2rem}
+.empty-state i{font-size:3rem;color:var(--border2);display:block;margin-bottom:1rem}
+.empty-state p{color:var(--muted);font-size:.95rem}
+.empty-state a{color:var(--gold);font-weight:600}
+.loading-wrap{display:flex;align-items:center;justify-content:center;padding:5rem}
+.spinner{width:34px;height:34px;border:3px solid var(--border2);border-top-color:var(--gold);border-radius:50%;animation:spin .65s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+#toasts{position:fixed;bottom:1.8rem;right:1.8rem;z-index:9999;display:flex;flex-direction:column;gap:.6rem;pointer-events:none}
+.toast-item{
+  background:var(--surface);border:1px solid var(--border2);
+  padding:.9rem 1.2rem;border-radius:11px;font-size:.88rem;
+  display:flex;align-items:center;gap:.65rem;
+  box-shadow:0 8px 28px rgba(0,0,0,.45);
+  animation:tin .28s ease forwards;pointer-events:none;
+  max-width:330px;min-width:240px;
+}
+.toast-item.ok{border-color:rgba(95,214,138,.4);background:rgba(95,214,138,.07)}
+.toast-item.ok i{color:var(--green)}
+.toast-item.err{border-color:rgba(232,106,106,.4);background:rgba(232,106,106,.07)}
+.toast-item.err i{color:var(--red)}
+@keyframes tin{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}}
+
+/* ═══════════════════════════════════════════════════
+   IMAGE UPLOAD BOX
+═══════════════════════════════════════════════════ */
+#img-upload-box:hover{border-color:var(--gold);background:var(--gold-glow)}
+#img-upload-box.dragover{border-color:var(--gold);background:var(--gold-glow);transform:scale(1.01)}
+
+/* ═══════════════════════════════════════════════════
+   RESPONSIVE
+═══════════════════════════════════════════════════ */
+@media(max-width:900px){
+  .admin-wrap{grid-template-columns:1fr}
+  .admin-side{display:flex;gap:.4rem;overflow-x:auto;padding:1rem;border-right:none;border-bottom:1px solid var(--border)}
+  .a-nav{white-space:nowrap;flex-shrink:0}
+}
+@media(max-width:640px){
+  #navbar{padding:0 1rem}
+  .nav-btn:not(.login):not(.signup):not(.logout){display:none}
+  .form-grid{grid-template-columns:1fr}
+  .hero-btns{flex-direction:column;align-items:center}
+  .stats-strip{gap:2.5rem}
+}
+
+/* ── PAYMENT MODAL ────────────────────────────────────────────────────── */
+.pay-steps{display:flex;gap:.4rem;margin-bottom:1.4rem}
+.pay-step{flex:1;height:3px;border-radius:2px;background:var(--border2);transition:var(--t)}
+.pay-step.done{background:var(--gold)}
+.pay-methods{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin:.9rem 0}
+.pay-card{border:1px solid var(--border2);border-radius:var(--radius-sm);padding:.85rem .7rem;
+  text-align:center;cursor:pointer;transition:var(--t);background:var(--bg)}
+.pay-card:hover,.pay-card.selected{border-color:var(--gold);background:var(--gold-glow)}
+.pay-card i{font-size:1.4rem;color:var(--muted);display:block;margin-bottom:.35rem}
+.pay-card.selected i,.pay-card:hover i{color:var(--gold)}
+.pay-card span{font-size:.78rem;font-weight:600;color:var(--muted)}
+.pay-card.selected span{color:var(--gold)}
+.pay-summary-box{background:var(--bg);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:1rem;margin:.9rem 0}
+.pay-row{display:flex;justify-content:space-between;font-size:.85rem;padding:.25rem 0;color:var(--muted)}
+.pay-row.total{border-top:1px solid var(--border2);margin-top:.4rem;padding-top:.6rem;color:var(--text);font-weight:700}
+.pay-row.total .v{font-size:1.2rem;color:var(--gold);font-family:'Syne',sans-serif}
+.pay-input{width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--text);
+  padding:.7rem .9rem;border-radius:var(--radius-sm);font-size:.9rem;transition:var(--t);margin-bottom:.7rem;letter-spacing:.06em}
+.pay-input:focus{border-color:var(--gold)}
+.success-anim{text-align:center;padding:1.5rem 0}
+.success-anim i.big{font-size:3.5rem;color:var(--green);display:block;margin-bottom:.8rem;
+  animation:pop .4s cubic-bezier(.34,1.56,.64,1)}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+
+/* ── MAP ─────────────────────────────────────────────────────────────── */
+.map-mini{height:140px;border-radius:var(--radius-sm);overflow:hidden;border:1px solid var(--border2);margin-top:.7rem}
+.map-full{height:300px;border-radius:var(--radius-sm);overflow:hidden;border:1px solid var(--border2);margin-top:.6rem}
+.modal-xl2{max-width:560px}
+
+/* ── EDIT CAR MODAL ───────────────────────────────────────────────────── */
+.modal-edit{max-width:640px}
+.edit-img-preview{
+  width:100%;height:130px;object-fit:cover;border-radius:var(--radius-sm);
+  display:none;margin-bottom:.6rem;border:1px solid var(--border2);
+}
+.img-tab-row{display:flex;gap:.5rem;margin-bottom:.8rem}
+.img-tab-btn{
+  flex:1;padding:.5rem;border-radius:var(--radius-sm);font-size:.82rem;font-weight:700;
+  cursor:pointer;transition:var(--t);display:flex;align-items:center;justify-content:center;gap:.4rem;
+  border:1px solid var(--border2);background:var(--surface3);color:var(--muted);
+}
+.img-tab-btn.active{background:var(--gold);color:#07070f;border-color:var(--gold)}
+
+/* ═══ LOCATION AUTOCOMPLETE & MAP PREVIEW ══════════════════════════════ */
+.loc-wrap { position: relative }
+.loc-drop {
+  position: absolute; top: 100%; left: 0; right: 0; z-index: 9999;
+  background: var(--surface2); border: 1px solid var(--border2);
+  border-top: none; border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  max-height: 230px; overflow-y: auto;
+  box-shadow: 0 10px 30px rgba(0,0,0,.5);
+}
+.loc-item {
+  padding: .6rem 1rem; font-size: .85rem; cursor: pointer;
+  display: flex; align-items: center; gap: .7rem; transition: var(--t);
+  border-bottom: 1px solid rgba(255,255,255,.04);
+}
+.loc-item:last-child { border-bottom: none }
+.loc-item:hover { background: var(--surface3); color: var(--gold) }
+.loc-item i { color: var(--gold); font-size: .8rem; flex-shrink: 0 }
+.loc-searching { padding: .8rem 1rem; font-size: .83rem; color: var(--muted); text-align: center }
+.loc-map-box {
+  height: 190px; border-radius: var(--radius-sm); overflow: hidden;
+  border: 1px solid var(--border2); margin-top: .8rem; display: none;
+}
+.loc-map-hdr {
+  display: none; align-items: center; gap: .45rem; margin-top: .8rem;
+  font-size: .72rem; font-weight: 700; letter-spacing: .07em;
+  text-transform: uppercase; color: var(--muted);
+}
+.loc-map-hdr i { color: var(--gold) }
+.loc-coords {
+  font-size: .72rem; color: var(--muted2); margin-top: .35rem; display: none;
+}
+
+</style>
+</head>
+<body>
+<!-- ═══════════════════════════════════════════════
+     NAVBAR
+═══════════════════════════════════════════════════ -->
+<nav id="navbar">
+  <div class="nav-brand" onclick="go('home')">
+    <i class="fa-solid fa-car-side"></i>Drive<span>Ease</span>
+  </div>
+  <div class="nav-links" id="nav-links">
+    <button class="nav-btn active" id="nb-home"      onclick="go('home')">Home</button>
+    <button class="nav-btn hidden" id="nb-cars"      onclick="go('cars')">Browse Cars</button>
+    <button class="nav-btn hidden" id="nb-my-rentals" onclick="go('my-rentals')">My Rentals</button>
+    <button class="nav-btn"        id="nb-reviews"   onclick="go('reviews')">Reviews</button>
+    <button class="nav-btn hidden" id="nb-admin"     onclick="go('admin')">Admin Panel</button>
+    <span class="hidden" id="nav-greeting"></span>
+    <button class="nav-btn login  hidden" id="nb-login"  onclick="openM('login')">Login</button>
+    <button class="nav-btn signup hidden" id="nb-signup" onclick="openM('register')">Sign Up</button>
+    <button class="nav-btn logout hidden" id="nb-logout" onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+  </div>
+</nav>
+
+<!-- ═══════════════════════════════════════════════
+     PAGES
+═══════════════════════════════════════════════════ -->
+
+<!-- HOME -->
+<div class="page active" id="page-home">
+  <div class="home-grid-bg"></div>
+  <div class="home-glow"></div>
+  <section class="hero-section">
+    <div class="hero-badge"><i class="fa-solid fa-star"></i> Trusted Premium Car Rental</div>
+    <h1 class="hero-h1">Drive Your Dream<br><span class="accent">Anywhere, Anytime</span></h1>
+    <p class="hero-sub">Explore India's finest fleet. Transparent pricing, seamless booking, and a world-class experience from pickup to return.</p>
+    <div class="hero-btns">
+      <button class="btn-gold" onclick="openM('register')"><i class="fa-solid fa-user-plus"></i> Create Account</button>
+      <button class="btn-outline" onclick="go('reviews')"><i class="fa-solid fa-star"></i> See Reviews</button>
+    </div>
+    <div class="stats-strip">
+      <div class="stat-item"><div class="num">500+</div><div class="lbl">Cars Available</div></div>
+      <div class="stat-item"><div class="num">50k+</div><div class="lbl">Happy Customers</div></div>
+      <div class="stat-item"><div class="num">30+</div><div class="lbl">Cities Covered</div></div>
+      <div class="stat-item"><div class="num">4.9★</div><div class="lbl">Average Rating</div></div>
+    </div>
+  </section>
+  <div class="features-wrap">
+    <div class="features-inner">
+      <div class="section-tag">Why Choose Us</div>
+      <h2 class="section-title">Everything You Need, Nothing You Don't</h2>
+      <p class="section-sub">We've built the simplest, most transparent car rental experience across India.</p>
+      <div class="feat-grid">
+        <div class="feat-card"><div class="feat-icon"><i class="fa-solid fa-bolt"></i></div><h3>Instant Booking</h3><p>Reserve your car in under 2 minutes with our streamlined checkout process.</p></div>
+        <div class="feat-card"><div class="feat-icon"><i class="fa-solid fa-shield-halved"></i></div><h3>Fully Insured</h3><p>Every rental includes comprehensive coverage for complete peace of mind.</p></div>
+        <div class="feat-card"><div class="feat-icon"><i class="fa-solid fa-location-dot"></i></div><h3>Flexible Pickup</h3><p>Choose from dozens of convenient pickup locations across major cities.</p></div>
+        <div class="feat-card"><div class="feat-icon"><i class="fa-solid fa-headset"></i></div><h3>24/7 Support</h3><p>Our support team is always available to assist you at any time.</p></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BROWSE CARS -->
+<div class="page" id="page-cars">
+  <div class="page-hero">
+    <h1>Available Cars</h1>
+    <p>Choose from our curated fleet of premium vehicles</p>
+  </div>
+  <div class="filters-row">
+    <input  class="f-input" id="f-search" type="text" placeholder="🔍  Search brand or model…" oninput="filterCars()"/>
+    <select class="f-input" id="f-fuel" onchange="filterCars()">
+      <option value="">All Fuel Types</option>
+      <option>Petrol</option><option>Diesel</option><option>Electric</option><option>Hybrid</option>
+    </select>
+    <select class="f-input" id="f-price" onchange="filterCars()">
+      <option value="">Any Price</option>
+      <option value="0-2000">Under ₹2,000/day</option>
+      <option value="2000-4000">₹2,000–₹4,000/day</option>
+      <option value="4000-99999">Above ₹4,000/day</option>
+    </select>
+    <select class="f-input" id="f-avail" onchange="filterCars()">
+      <option value="">All Cars</option>
+      <option value="1">Available Only</option>
+    </select>
+  </div>
+  <div class="cars-grid" id="cars-grid"><div class="loading-wrap"><div class="spinner"></div></div></div>
+</div>
+
+<!-- MY RENTALS -->
+<div class="page" id="page-my-rentals">
+  <div class="page-hero">
+    <h1>My Rentals</h1>
+    <p>View all your booked cars and leave reviews</p>
+  </div>
+  <div id="my-rentals-body"><div class="loading-wrap"><div class="spinner"></div></div></div>
+</div>
+
+<!-- REVIEWS -->
+<div class="page" id="page-reviews">
+  <div class="page-hero">
+    <h1>Customer Reviews</h1>
+    <p>Honest feedback from real DriveEase customers</p>
+  </div>
+  <div id="reviews-body"><div class="loading-wrap"><div class="spinner"></div></div></div>
+</div>
+
+<!-- ADMIN -->
+<div class="page" id="page-admin">
+  <div class="admin-wrap">
+    <aside class="admin-side">
+      <div class="admin-side-title">Admin Panel</div>
+      <button class="a-nav active" id="an-add-car"    onclick="aSection('add-car',this)"><i class="fa-solid fa-circle-plus"></i> Add Car</button>
+      <button class="a-nav"        id="an-manage-cars" onclick="aSection('manage-cars',this)"><i class="fa-solid fa-list-ul"></i> Manage Cars</button>
+      <button class="a-nav"        id="an-all-rentals" onclick="aSection('all-rentals',this)"><i class="fa-solid fa-calendar-check"></i> All Rentals</button>
+      <button class="a-nav"        id="an-all-reviews" onclick="aSection('all-reviews',this)"><i class="fa-solid fa-star"></i> User Feedback</button>
+    </aside>
+    <div class="admin-main">
+
+      <!-- ADD CAR -->
+      <div class="a-section active" id="as-add-car">
+        <div class="a-section-head"><h2>Add New Car</h2></div>
+        <div class="add-car-form">
+          <div class="form-grid">
+            <div class="fg"><label>Brand *</label><input id="ac-brand" type="text" placeholder="e.g. Toyota"/></div>
+            <div class="fg"><label>Model *</label><input id="ac-model" type="text" placeholder="e.g. Camry"/></div>
+            <div class="fg"><label>Year *</label><input id="ac-year" type="number" placeholder="2024" min="2000" max="2030"/></div>
+            <div class="fg"><label>Price / Day (₹) *</label><input id="ac-price" type="number" placeholder="1500" step="50" min="1"/></div>
+            <div class="fg full">
+              <label>Pickup Location *
+                <span style="font-size:.7rem;color:var(--muted);font-weight:400;margin-left:.4rem">— type to search Indian cities or any address</span>
+              </label>
+              <div class="loc-wrap">
+                <input id="ac-location" type="text" placeholder="e.g. Mumbai, Pune, Bangalore…"
+                  autocomplete="off"
+                  oninput="locInput(this,'ac-drop','ac-lat','ac-lng','ac-map','ac-map-hdr','ac-coords')"
+                  onfocus="if(this.value.length>1)locInput(this,'ac-drop','ac-lat','ac-lng','ac-map','ac-map-hdr','ac-coords')"/>
+                <div id="ac-drop" class="loc-drop" style="display:none"></div>
+              </div>
+              <input type="hidden" id="ac-lat"/>
+              <input type="hidden" id="ac-lng"/>
+              <div id="ac-map-hdr" class="loc-map-hdr">
+                <i class="fa-solid fa-location-dot"></i> Live Pickup Location Preview
+                <span style="font-size:.68rem;color:var(--muted2);margin-left:auto">Drag marker to adjust exact spot</span>
+              </div>
+              <div id="ac-map" class="loc-map-box"></div>
+              <p id="ac-coords" class="loc-coords"></p>
+            </div>
+            <div class="fg"><label>Fuel Type *</label>
+              <select id="ac-fuel"><option>Petrol</option><option>Diesel</option><option>Electric</option><option>Hybrid</option></select>
+            </div>
+            <div class="fg"><label>Seats *</label><input id="ac-seats" type="number" value="5" min="2" max="12"/></div>
+            <div class="fg full">
+              <label>Car Image</label>
+              <div id="img-upload-box" onclick="document.getElementById('ac-image-file').click()"
+                style="border:2px dashed var(--border2);border-radius:var(--radius-sm);padding:1.5rem;text-align:center;cursor:pointer;transition:var(--t);background:var(--bg);position:relative">
+                <div id="img-placeholder">
+                  <i class="fa-solid fa-cloud-arrow-up" style="font-size:2rem;color:var(--muted);margin-bottom:.6rem;display:block"></i>
+                  <p style="color:var(--muted);font-size:.88rem">Click to upload image <span style="color:var(--muted2);font-size:.78rem">(JPG, PNG, WEBP)</span></p>
+                  <p style="color:var(--muted2);font-size:.75rem;margin-top:.3rem">Or paste a URL below</p>
+                </div>
+                <img id="img-preview" src="" alt="preview"
+                  style="display:none;max-height:160px;border-radius:8px;margin:0 auto;object-fit:cover"/>
+                <button type="button" id="img-remove-btn" onclick="removeImage(event)"
+                  style="display:none;position:absolute;top:.5rem;right:.5rem;background:var(--red);color:#fff;border:none;border-radius:6px;padding:.25rem .6rem;font-size:.75rem;cursor:pointer">
+                  <i class="fa-solid fa-xmark"></i> Remove
+                </button>
+              </div>
+              <input type="file" id="ac-image-file" accept="image/*" style="display:none" onchange="previewImage(event)"/>
+              <input type="text" id="ac-image" placeholder="Or paste image URL: https://…"
+                style="margin-top:.5rem;width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--text);padding:.6rem .9rem;border-radius:var(--radius-sm);font-size:.85rem;transition:var(--t)"
+                oninput="previewFromUrl(this.value)" onfocus="this.style.borderColor='var(--gold)'" onblur="this.style.borderColor='var(--border2)'"/>
+            </div>
+            <div class="fg full"><label>Description</label><textarea id="ac-desc" placeholder="Brief description…"></textarea></div>
+          </div>
+          <button class="btn-submit" onclick="addCar()"><i class="fa-solid fa-circle-plus"></i> Add Car</button>
+        </div>
+      </div>
+
+      <!-- MANAGE CARS -->
+      <div class="a-section" id="as-manage-cars">
+        <div class="a-section-head">
+          <h2>Manage Cars</h2>
+          <button class="btn-sm" onclick="loadAdminCars()"><i class="fa-solid fa-rotate"></i> Refresh</button>
+        </div>
+        <div class="tbl-wrap">
+          <table class="atbl">
+            <thead><tr><th>Car</th><th>Year</th><th>Price/Day</th><th>Location</th><th>Rentals</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody id="admin-cars-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ALL RENTALS -->
+      <div class="a-section" id="as-all-rentals">
+        <div class="a-section-head">
+          <h2>All Rentals</h2>
+          <button class="btn-sm" onclick="loadAdminRentals()"><i class="fa-solid fa-rotate"></i> Refresh</button>
+        </div>
+        <div class="tbl-wrap">
+          <table class="atbl">
+            <thead><tr><th>Car</th><th>Customer</th><th>Pickup</th><th>Return</th><th>Days</th><th>Total</th><th>Status</th></tr></thead>
+            <tbody id="admin-rentals-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ALL REVIEWS -->
+      <div class="a-section" id="as-all-reviews">
+        <div class="a-section-head">
+          <h2>User Feedback</h2>
+          <button class="btn-sm" onclick="loadAdminReviews()"><i class="fa-solid fa-rotate"></i> Refresh</button>
+        </div>
+        <div id="admin-reviews-body"><p style="color:var(--muted)">Click Refresh to load feedback.</p></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     MODALS
+═══════════════════════════════════════════════════ -->
+
+<!-- LOGIN -->
+<div class="overlay" id="ov-login">
+  <div class="modal">
+    <button class="modal-close" onclick="closeM('login')"><i class="fa-solid fa-xmark"></i></button>
+    <h2>Welcome Back</h2>
+    <p class="modal-sub">Sign in to your DriveEase account</p>
+    <div class="fg"><label>Email</label><input id="l-email" type="email" placeholder="you@example.com" onkeydown="if(event.key==='Enter')doLogin()"/></div>
+    <div class="fg"><label>Password</label><input id="l-pass" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()"/></div>
+    <button class="btn-full" onclick="doLogin()">Sign In</button>
+    <div class="modal-switch">No account? <a onclick="closeM('login');openM('register')">Sign up free</a></div>
+  </div>
+</div>
+
+<!-- REGISTER -->
+<div class="overlay" id="ov-register">
+  <div class="modal">
+    <button class="modal-close" onclick="closeM('register')"><i class="fa-solid fa-xmark"></i></button>
+    <h2>Create Account</h2>
+    <p class="modal-sub">Join DriveEase and start your journey</p>
+    <p style="font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:.6rem">I am a…</p>
+    <div class="role-pick">
+      <button class="role-btn picked" id="rp-user"  onclick="pickRole('user')"><i class="fa-solid fa-user"></i> Customer</button>
+      <button class="role-btn"        id="rp-admin" onclick="pickRole('admin')"><i class="fa-solid fa-screwdriver-wrench"></i> Admin</button>
+    </div>
+    <div class="fg"><label>Full Name</label><input id="r-name" type="text" placeholder="Rahul Sharma"/></div>
+    <div class="fg"><label>Email</label><input id="r-email" type="email" placeholder="you@example.com"/></div>
+    <div class="fg"><label>Password</label><input id="r-pass" type="password" placeholder="Min. 6 characters"/></div>
+    <button class="btn-full" onclick="doRegister()">Create Account</button>
+    <div class="modal-switch">Already a member? <a onclick="closeM('register');openM('login')">Sign in</a></div>
+  </div>
+</div>
+
+<!-- BOOK CAR -->
+<div class="overlay" id="ov-book">
+  <div class="modal modal-xl2">
+    <button class="modal-close" onclick="closeM('book')"><i class="fa-solid fa-xmark"></i></button>
+    <h2>Book This Car</h2>
+    <p class="modal-sub" id="book-car-name">—</p>
+    <div class="form-grid">
+      <div class="fg"><label>Pickup Date</label><input id="b-start" type="date" oninput="calcPrice()"/></div>
+      <div class="fg"><label>Return Date</label><input id="b-end" type="date" oninput="calcPrice()"/></div>
+    </div>
+    <div class="price-box" id="price-box" style="display:none">
+      <div class="price-row"><span>Duration</span><span class="val" id="pb-days">—</span></div>
+      <div class="price-row"><span>Rate</span><span class="val" id="pb-rate">—</span></div>
+      <div class="price-row total"><span>Total Amount</span><span class="val" id="pb-total">—</span></div>
+    </div>
+    <!-- Pickup location — Google Maps mini embed -->
+    <div id="book-map-wrap" style="display:none;margin-top:.9rem">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.4rem">
+        <p style="font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">
+          <i class="fa-solid fa-location-dot" style="color:var(--gold)"></i> Pickup Location
+        </p>
+        <a id="book-map-link" href="#" target="_blank" rel="noopener"
+          style="font-size:.73rem;color:var(--gold);font-weight:600;text-decoration:none;
+                 display:flex;align-items:center;gap:.3rem"
+          onmouseover="this.style.textDecoration='underline'"
+          onmouseout="this.style.textDecoration='none'">
+          <i class="fa-solid fa-diamond-turn-right"></i> Get Directions
+        </a>
+      </div>
+      <div style="border-radius:var(--radius-sm);overflow:hidden;border:1px solid var(--border2);position:relative">
+        <iframe id="book-gmap"
+          width="100%" height="160"
+          style="border:0;display:block"
+          loading="lazy" src="about:blank">
+        </iframe>
+        <div id="book-gmap-load" style="position:absolute;inset:0;background:var(--surface2);
+             display:flex;align-items:center;justify-content:center">
+          <div class="spinner"></div>
+        </div>
+      </div>
+    </div>
+    <button class="btn-full" id="btn-confirm-book" onclick="proceedToPayment()" style="margin-top:1rem">
+      <i class="fa-solid fa-lock"></i> Proceed to Payment
+    </button>
+  </div>
+</div>
+
+<!-- EDIT CAR MODAL -->
+<div class="overlay" id="ov-edit-car">
+  <div class="modal modal-edit">
+    <button class="modal-close" onclick="closeM('edit-car')"><i class="fa-solid fa-xmark"></i></button>
+    <h2><i class="fa-solid fa-pen" style="color:var(--gold);font-size:1.1rem"></i> Edit Car</h2>
+    <p class="modal-sub" id="edit-car-subtitle">Update car information</p>
+    <input type="hidden" id="ec-id"/>
+
+    <div class="form-grid" style="margin-top:1rem">
+      <div class="fg"><label>Brand *</label><input id="ec-brand" type="text" placeholder="e.g. Toyota"/></div>
+      <div class="fg"><label>Model *</label><input id="ec-model" type="text" placeholder="e.g. Camry"/></div>
+      <div class="fg"><label>Year *</label><input id="ec-year" type="number" min="2000" max="2030"/></div>
+      <div class="fg"><label>Price / Day (₹) *</label><input id="ec-price" type="number" step="50" min="1"/></div>
+      <div class="fg"><label>Fuel Type *</label>
+        <select id="ec-fuel">
+          <option>Petrol</option><option>Diesel</option>
+          <option>Electric</option><option>Hybrid</option>
+        </select>
+      </div>
+      <div class="fg"><label>Seats *</label><input id="ec-seats" type="number" min="2" max="12"/></div>
+      <div class="fg full">
+        <label>Pickup Location *
+          <span style="font-size:.7rem;color:var(--muted);font-weight:400;margin-left:.4rem">— type to search</span>
+        </label>
+        <div class="loc-wrap">
+          <input id="ec-location" type="text" placeholder="e.g. Delhi, Chennai, Hyderabad…"
+            autocomplete="off"
+            oninput="locInput(this,'ec-drop','ec-lat','ec-lng','ec-map','ec-map-hdr','ec-coords')"
+            onfocus="if(this.value.length>1)locInput(this,'ec-drop','ec-lat','ec-lng','ec-map','ec-map-hdr','ec-coords')"/>
+          <div id="ec-drop" class="loc-drop" style="display:none"></div>
+        </div>
+        <input type="hidden" id="ec-lat"/>
+        <input type="hidden" id="ec-lng"/>
+        <div id="ec-map-hdr" class="loc-map-hdr">
+          <i class="fa-solid fa-location-dot"></i> Live Pickup Location Preview
+          <span style="font-size:.68rem;color:var(--muted2);margin-left:auto">Drag marker to adjust exact spot</span>
+        </div>
+        <div id="ec-map" class="loc-map-box"></div>
+        <p id="ec-coords" class="loc-coords"></p>
+      </div>
+
+      <!-- Image section with tab switch -->
+      <div class="fg full">
+        <label>Car Image</label>
+        <div class="img-tab-row">
+          <button type="button" class="img-tab-btn active" id="ec-tab-url"    onclick="ecSwitchTab('url')"><i class="fa-solid fa-link"></i> Paste URL</button>
+          <button type="button" class="img-tab-btn"        id="ec-tab-upload" onclick="ecSwitchTab('upload')"><i class="fa-solid fa-upload"></i> Upload File</button>
+        </div>
+        <!-- URL panel -->
+        <div id="ec-panel-url">
+          <input id="ec-image-url" type="text" placeholder="https://... (leave blank to keep existing)"
+            style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--text);
+                   padding:.7rem .9rem;border-radius:var(--radius-sm);font-size:.88rem"
+            oninput="ecPreviewUrl(this.value)"/>
+        </div>
+        <!-- Upload panel -->
+        <div id="ec-panel-upload" style="display:none">
+          <div onclick="document.getElementById('ec-file').click()"
+            style="border:2px dashed var(--border2);border-radius:var(--radius-sm);padding:1.2rem;
+                   text-align:center;cursor:pointer;background:var(--bg);transition:var(--t)"
+            onmouseover="this.style.borderColor='var(--gold)'" onmouseout="this.style.borderColor='var(--border2)'">
+            <i class="fa-solid fa-cloud-arrow-up" style="font-size:1.5rem;color:var(--muted);display:block;margin-bottom:.4rem"></i>
+            <p style="color:var(--muted);font-size:.85rem">Click to choose image (JPG / PNG / WEBP, max 2 MB)</p>
+          </div>
+          <input type="file" id="ec-file" accept="image/*" style="display:none" onchange="ecPreviewFile(event)"/>
+          <p id="ec-file-name" style="font-size:.75rem;color:var(--muted);margin-top:.4rem;text-align:center"></p>
+        </div>
+        <!-- Shared preview -->
+        <img id="ec-img-preview" class="edit-img-preview" alt="preview"
+          onerror="this.style.display='none'"/>
+        <p style="font-size:.74rem;color:var(--muted2);margin-top:.35rem">
+          Leave blank to keep the existing image unchanged.
+        </p>
+      </div>
+
+      <div class="fg full"><label>Description</label>
+        <textarea id="ec-desc" rows="2" placeholder="Brief description of the car…"></textarea>
+      </div>
+    </div>
+
+    <button class="btn-full" id="ec-save-btn" onclick="saveEditCar()" style="margin-top:.5rem">
+      <i class="fa-solid fa-floppy-disk"></i> Save Changes
+    </button>
+  </div>
+</div>
+
+<!-- PAYMENT MODAL -->
+<div class="overlay" id="ov-payment">
+  <div class="modal modal-xl">
+    <button class="modal-close" onclick="closeM('payment')"><i class="fa-solid fa-xmark"></i></button>
+    <div class="pay-steps">
+      <div class="pay-step done" id="ps1"></div>
+      <div class="pay-step" id="ps2"></div>
+      <div class="pay-step" id="ps3"></div>
+    </div>
+
+    <!-- Step 1: Summary + Method -->
+    <div id="pay-step-1">
+      <h2>Choose Payment</h2>
+      <p class="modal-sub" id="pay-subtitle">—</p>
+      <div class="pay-summary-box">
+        <div class="pay-row"><span>Car</span><span class="v" id="ps-car">—</span></div>
+        <div class="pay-row"><span>Duration</span><span class="v" id="ps-days">—</span></div>
+        <div class="pay-row"><span>Dates</span><span class="v" id="ps-dates">—</span></div>
+        <div class="pay-row total"><span>Total</span><span class="v" id="ps-total">—</span></div>
+      </div>
+      <p style="font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:.5rem">Payment Method</p>
+      <div class="pay-methods">
+        <div class="pay-card selected" id="pm-card" onclick="selPay('card')"><i class="fa-solid fa-credit-card"></i><span>Credit / Debit Card</span></div>
+        <div class="pay-card" id="pm-upi"  onclick="selPay('upi')"><i class="fa-solid fa-mobile-screen-button"></i><span>UPI</span></div>
+        <div class="pay-card" id="pm-nb"   onclick="selPay('nb')"><i class="fa-solid fa-building-columns"></i><span>Net Banking</span></div>
+        <div class="pay-card" id="pm-wallet" onclick="selPay('wallet')"><i class="fa-solid fa-wallet"></i><span>Wallet</span></div>
+      </div>
+      <button class="btn-full" onclick="payGoStep2()">Continue <i class="fa-solid fa-arrow-right"></i></button>
+    </div>
+
+    <!-- Step 2: Details -->
+    <div id="pay-step-2" style="display:none">
+      <h2>Payment Details</h2>
+      <p class="modal-sub" id="pay-step2-lbl">Enter card details</p>
+      <div id="pf-card">
+        <input class="pay-input" id="card-num"  maxlength="19" placeholder="1234  5678  9012  3456" oninput="fmtCard(this)"/>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem">
+          <input class="pay-input" id="card-exp" maxlength="5" placeholder="MM/YY" oninput="fmtExp(this)"/>
+          <input class="pay-input" id="card-cvv" maxlength="3" placeholder="CVV" type="password"/>
+        </div>
+        <input class="pay-input" id="card-name" placeholder="Name on card"/>
+      </div>
+      <div id="pf-upi" style="display:none">
+        <input class="pay-input" id="upi-id" placeholder="yourname@upi"/>
+      </div>
+      <div id="pf-nb" style="display:none">
+        <select class="pay-input" id="nb-bank">
+          <option value="">Select Bank</option>
+          <option>State Bank of India</option><option>HDFC Bank</option>
+          <option>ICICI Bank</option><option>Axis Bank</option>
+          <option>Kotak Mahindra Bank</option><option>Punjab National Bank</option>
+          <option>Bank of Baroda</option><option>Canara Bank</option>
+        </select>
+      </div>
+      <div id="pf-wallet" style="display:none">
+        <div class="pay-methods" style="grid-template-columns:repeat(3,1fr)">
+          <div class="pay-card selected" id="wl-paytm"   onclick="selWallet('paytm')"><i class="fa-solid fa-p" style="color:#00b9f5"></i><span>Paytm</span></div>
+          <div class="pay-card"          id="wl-phonepe" onclick="selWallet('phonepe')"><i class="fa-solid fa-p" style="color:#5f259f"></i><span>PhonePe</span></div>
+          <div class="pay-card"          id="wl-gpay"    onclick="selWallet('gpay')"><i class="fa-brands fa-google-pay" style="font-size:1.6rem;color:#4285f4"></i><span>GPay</span></div>
+        </div>
+        <input class="pay-input" id="wallet-phone" placeholder="Registered mobile number"/>
+      </div>
+      <div style="display:flex;gap:.7rem;margin-top:.5rem">
+        <button class="btn-outline" style="flex:1;padding:.75rem" onclick="payGoStep1()"><i class="fa-solid fa-arrow-left"></i> Back</button>
+        <button class="btn-full"    style="flex:2"                onclick="payGoStep3()"><i class="fa-solid fa-lock"></i> Pay Now</button>
+      </div>
+      <p style="text-align:center;font-size:.72rem;color:var(--muted2);margin-top:.7rem">
+        <i class="fa-solid fa-shield-halved" style="color:var(--green)"></i> 256-bit SSL · 100% secure
+      </p>
+    </div>
+
+    <!-- Step 3: Processing / Result -->
+    <div id="pay-step-3" style="display:none">
+      <div id="pay-processing" style="text-align:center;padding:2.5rem 0">
+        <div class="spinner" style="margin:0 auto 1rem"></div>
+        <p style="color:var(--muted)">Processing payment…</p>
+      </div>
+      <div id="pay-success" class="success-anim" style="display:none">
+        <i class="fa-solid fa-circle-check big"></i>
+        <h2 style="margin-bottom:.4rem">Payment Successful!</h2>
+        <p class="modal-sub" id="pay-success-msg">Your booking is confirmed.</p>
+        <div class="pay-summary-box" style="text-align:left">
+          <div class="pay-row"><span>Booking ID</span><span class="v" id="pay-bid" style="font-size:.85rem;color:var(--gold)">—</span></div>
+          <div class="pay-row"><span>Payment ID</span><span class="v" id="pay-pid" style="font-size:.82rem">—</span></div>
+          <div class="pay-row total"><span>Amount Paid</span><span class="v" id="pay-amt">—</span></div>
+        </div>
+        <button class="btn-full" style="margin-top:.8rem" onclick="closeM('payment');go('my-rentals')">View My Rentals</button>
+      </div>
+      <div id="pay-failed" style="display:none;text-align:center;padding:2rem 0">
+        <i class="fa-solid fa-circle-xmark" style="font-size:3rem;color:var(--red);display:block;margin-bottom:.8rem"></i>
+        <h2>Payment Failed</h2><p class="modal-sub">Please try again.</p>
+        <button class="btn-full" onclick="payGoStep1()">Try Again</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MAP MODAL — Google Maps Live Location -->
+<div class="overlay" id="ov-map">
+  <div class="modal" style="max-width:620px;padding:1.6rem">
+    <button class="modal-close" onclick="closeMapModal()"><i class="fa-solid fa-xmark"></i></button>
+
+    <!-- Header -->
+    <div style="display:flex;align-items:flex-start;gap:.8rem;margin-bottom:1.1rem">
+      <div style="width:40px;height:40px;border-radius:10px;background:var(--gold-glow);border:1px solid rgba(232,192,106,.3);
+                  display:flex;align-items:center;justify-content:center;flex-shrink:0">
+        <i class="fa-solid fa-location-dot" style="color:var(--gold);font-size:1.1rem"></i>
+      </div>
+      <div>
+        <h2 id="map-title" style="font-size:1.2rem;margin-bottom:.2rem">Pickup Location</h2>
+        <p id="map-addr" style="color:var(--muted);font-size:.88rem">—</p>
+      </div>
+    </div>
+
+    <!-- Google Maps iframe embed (live, no API key) -->
+    <div style="position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--border2)">
+      <iframe id="gmap-frame"
+        width="100%" height="320"
+        style="border:0;display:block"
+        loading="lazy"
+        allowfullscreen
+        referrerpolicy="no-referrer-when-downgrade"
+        src="about:blank">
+      </iframe>
+      <!-- Loading overlay -->
+      <div id="gmap-loading" style="position:absolute;inset:0;background:var(--surface2);
+           display:flex;align-items:center;justify-content:center;flex-direction:column;gap:.8rem">
+        <div class="spinner"></div>
+        <p style="font-size:.82rem;color:var(--muted)">Loading Google Maps…</p>
+      </div>
+    </div>
+
+    <!-- Action buttons -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin-top:1rem">
+
+      <!-- Open in Google Maps — full navigation -->
+      <a id="gmap-open-btn" href="#" target="_blank" rel="noopener"
+        style="display:flex;align-items:center;justify-content:center;gap:.55rem;
+               background:var(--gold);color:#07070f;font-weight:700;font-family:'Syne',sans-serif;
+               padding:.75rem 1rem;border-radius:var(--radius-sm);font-size:.88rem;
+               text-decoration:none;transition:var(--t)"
+        onmouseover="this.style.background='var(--gold2)'"
+        onmouseout="this.style.background='var(--gold)'">
+        <i class="fa-solid fa-diamond-turn-right"></i> Get Directions
+      </a>
+
+      <!-- Share location -->
+      <a id="gmap-share-btn" href="#" target="_blank" rel="noopener"
+        style="display:flex;align-items:center;justify-content:center;gap:.55rem;
+               background:var(--surface2);color:var(--text);font-weight:600;font-family:'Syne',sans-serif;
+               padding:.75rem 1rem;border-radius:var(--radius-sm);font-size:.88rem;border:1px solid var(--border2);
+               text-decoration:none;transition:var(--t)"
+        onmouseover="this.style.borderColor='var(--gold)';this.style.color='var(--gold)'"
+        onmouseout="this.style.borderColor='var(--border2)';this.style.color='var(--text)'">
+        <i class="fa-brands fa-google" style="color:#4285f4"></i> View on Google Maps
+      </a>
+    </div>
+
+    <!-- Coordinates strip -->
+    <div style="display:flex;align-items:center;justify-content:space-between;
+                margin-top:.9rem;padding:.7rem .9rem;background:var(--bg);
+                border-radius:var(--radius-sm);border:1px solid var(--border)">
+      <div>
+        <p style="font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;font-weight:700">GPS Coordinates</p>
+        <p id="gmap-coords" style="font-size:.82rem;color:var(--text);margin-top:.15rem;font-family:monospace">—</p>
+      </div>
+      <button onclick="copyCoords()" title="Copy coordinates"
+        style="background:var(--surface2);border:1px solid var(--border2);color:var(--muted);
+               padding:.35rem .75rem;border-radius:6px;font-size:.78rem;cursor:pointer;transition:var(--t)"
+        onmouseover="this.style.color='var(--gold)';this.style.borderColor='var(--gold)'"
+        onmouseout="this.style.color='var(--muted)';this.style.borderColor='var(--border2)'">
+        <i class="fa-solid fa-copy"></i> Copy
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<!-- WRITE REVIEW -->
+<div class="overlay" id="ov-review">
+  <div class="modal">
+    <button class="modal-close" onclick="closeM('review')"><i class="fa-solid fa-xmark"></i></button>
+    <h2>Write a Review</h2>
+    <p class="modal-sub" id="rev-car-name">—</p>
+    <div class="fg">
+      <label>Your Rating</label>
+      <div class="star-picker" id="star-picker">
+        <span class="sp-star" data-v="1" onmouseover="hStar(1)" onmouseout="hStar(0)" onclick="setStar(1)">★</span>
+        <span class="sp-star" data-v="2" onmouseover="hStar(2)" onmouseout="hStar(0)" onclick="setStar(2)">★</span>
+        <span class="sp-star" data-v="3" onmouseover="hStar(3)" onmouseout="hStar(0)" onclick="setStar(3)">★</span>
+        <span class="sp-star" data-v="4" onmouseover="hStar(4)" onmouseout="hStar(0)" onclick="setStar(4)">★</span>
+        <span class="sp-star" data-v="5" onmouseover="hStar(5)" onmouseout="hStar(0)" onclick="setStar(5)">★</span>
+      </div>
+      <div id="rating-hint"></div>
+    </div>
+    <div class="fg"><label>Comment (optional)</label><textarea id="rev-comment" placeholder="Share your experience with this car…" rows="3"></textarea></div>
+    <button class="btn-full" id="btn-submit-rev" onclick="submitReview()">Submit Review</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toasts"></div>
+
+<!-- ═══════════════════════════════════════════════
+     JAVASCRIPT
+═══════════════════════════════════════════════════ -->
+<script>
+'use strict';
+
+/* ── CONFIG ─────────────────────────────────────────────────────────────── */
+const API = window.location.protocol === 'file:'
+  ? 'http://localhost:5000/api'
+  : window.location.origin + '/api';
+
+/* imgSrc — image_url is either:
+   - a full https://... URL  (Unsplash / external)
+   - a data:image/...base64 string  (uploaded from computer)
+   Both work directly as <img src="..."> — no server path needed */
+function imgSrc(url){
+  if(!url || url.trim() === '') return '';
+  return url;  // base64 and https:// both work natively
+}
+
+function imgErr(el, name){
+  el.style.display = 'none';
+  const ph = el.parentElement.querySelector('.car-img-ph');
+  if(ph){ ph.style.display = 'flex'; ph.querySelector('span').textContent = name || ''; }
+}
+
+/* ── STATE ──────────────────────────────────────────────────────────────── */
+let _token = localStorage.getItem('de_token') || '';
+let _role  = localStorage.getItem('de_role')  || '';
+let _name  = localStorage.getItem('de_name')  || '';
+let _uid   = parseInt(localStorage.getItem('de_uid') || '0');
+let allCars      = [];
+let activeCarId  = 0;
+let activePPD    = 0;   // price per day
+let activeRentalId = 0;
+let chosenRole   = 'user';
+let chosenStar   = 0;
+
+/* ── HELPERS ─────────────────────────────────────────────────────────────── */
+function tok(){ return _token }
+function isLoggedIn(){ return !!_token }
+function isAdmin(){ return _role === 'admin' }
+function isUser(){ return _role === 'user' }
+
+function fmt(n){ return '₹' + parseFloat(n).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2}) }
+
+function days(s, e){ return Math.round((new Date(e) - new Date(s)) / 86400000) }
+
+function starsHtml(n){
+  return [1,2,3,4,5].map(i => `<span class="star ${i<=n?'filled':'empty'}">${i<=n?'★':'☆'}</span>`).join('')
+}
+
+async function api(path, opts={}){
+  const h = {'Content-Type':'application/json'};
+  if(_token) h['Authorization'] = 'Bearer ' + _token;
+  const res  = await fetch(API + path, {...opts, headers: {...h, ...(opts.headers||{})}});
+  const data = await res.json().catch(()=>({}));
+  return {ok: res.ok, status: res.status, data};
+}
+
+/* ── TOAST ──────────────────────────────────────────────────────────────── */
+function toast(msg, type='ok'){
+  const box  = document.getElementById('toasts');
+  const el   = document.createElement('div');
+  el.className = `toast-item ${type}`;
+  el.innerHTML = `<i class="fa-solid ${type==='ok'?'fa-circle-check':'fa-circle-xmark'}"></i> ${msg}`;
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 3800);
+}
+
+/* ── NAV ────────────────────────────────────────────────────────────────── */
+function updateNav(){
+  const li = isLoggedIn();
+  const show = (id, v) => document.getElementById(id).classList.toggle('hidden', !v);
+  show('nb-login',      !li);
+  show('nb-signup',     !li);
+  show('nb-logout',      li);
+  show('nav-greeting',   li);
+  show('nb-cars',        li);
+  show('nb-my-rentals',  li && isUser());
+  show('nb-admin',       li && isAdmin());
+  if(li){ document.getElementById('nav-greeting').textContent = '👋 ' + _name }
+  // keep login/signup visible when logged out
+  if(!li){
+    document.getElementById('nb-login').classList.remove('hidden');
+    document.getElementById('nb-signup').classList.remove('hidden');
+  }
+}
+
+/* ── PAGE ROUTING ────────────────────────────────────────────────────────── */
+function go(name){
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.querySelectorAll('.nav-btn[id^="nb-"]').forEach(b => b.classList.remove('active'));
+  const nb = document.getElementById('nb-' + name);
+  if(nb) nb.classList.add('active');
+  window.scrollTo(0,0);
+  if(name === 'cars')        loadCars();
+  if(name === 'my-rentals')  loadMyRentals();
+  if(name === 'reviews')     loadReviews();
+  if(name === 'admin'){
+    // load first visible section
+    const active = document.querySelector('.a-section.active');
+    const id = active ? active.id : '';
+    if(id === 'as-manage-cars')  loadAdminCars();
+    if(id === 'as-all-rentals')  loadAdminRentals();
+    if(id === 'as-all-reviews')  loadAdminReviews();
+  }
+}
+
+/* ── MODAL ──────────────────────────────────────────────────────────────── */
+function openM(name){ document.getElementById('ov-' + name).classList.add('open') }
+function closeM(name){ document.getElementById('ov-' + name).classList.remove('open') }
+document.addEventListener('click', e => {
+  if(e.target.classList.contains('overlay')) e.target.classList.remove('open');
+});
+
+/* ── AUTH ────────────────────────────────────────────────────────────────── */
+function pickRole(r){
+  chosenRole = r;
+  document.getElementById('rp-user').classList.toggle('picked',  r==='user');
+  document.getElementById('rp-admin').classList.toggle('picked', r==='admin');
+}
+
+async function doLogin(){
+  const email = document.getElementById('l-email').value.trim();
+  const pass  = document.getElementById('l-pass').value;
+  if(!email || !pass){ toast('Email and password required','err'); return; }
+  const {ok, data} = await api('/login', {method:'POST', body: JSON.stringify({email, password: pass})});
+  if(!ok){ toast(data.error || 'Login failed','err'); return; }
+  _token = data.token; _role = data.role; _name = data.name; _uid = data.id;
+  localStorage.setItem('de_token', _token);
+  localStorage.setItem('de_role',  _role);
+  localStorage.setItem('de_name',  _name);
+  localStorage.setItem('de_uid',   _uid);
+  closeM('login');
+  updateNav();
+  toast(`Welcome back, ${_name}!`);
+  if(isAdmin()) go('admin');
+  else          go('cars');
+}
+
+async function doRegister(){
+  const name  = document.getElementById('r-name').value.trim();
+  const email = document.getElementById('r-email').value.trim();
+  const pass  = document.getElementById('r-pass').value;
+  if(!name || !email || !pass){ toast('All fields are required','err'); return; }
+  if(pass.length < 6){ toast('Password must be at least 6 characters','err'); return; }
+  const {ok, data} = await api('/register', {method:'POST',
+    body: JSON.stringify({name, email, password: pass, role: chosenRole})});
+  if(!ok){ toast(data.error || 'Registration failed','err'); return; }
+  toast('Account created! Please login.');
+  closeM('register'); openM('login');
+}
+
+function logout(){
+  _token = _role = _name = '';  _uid = 0;
+  localStorage.removeItem('de_token');
+  localStorage.removeItem('de_role');
+  localStorage.removeItem('de_name');
+  localStorage.removeItem('de_uid');
+  updateNav();
+  go('home');
+  toast('Logged out successfully');
+}
+
+/* ── CARS (USER BROWSE) ──────────────────────────────────────────────────── */
+async function loadCars(){
+  const grid = document.getElementById('cars-grid');
+  grid.innerHTML = '<div class="loading-wrap"><div class="spinner"></div></div>';
+  const {ok, data} = await api('/cars');
+  if(!ok){ grid.innerHTML = `<div class="empty-state"><i class="fa-solid fa-plug-circle-xmark"></i><p>${data.error||'Could not load cars'}</p></div>`; return; }
+  allCars = data;
+  renderCars(allCars);
+}
+
+function renderCars(list){
+  // Debug: log image URLs to console
+  list.forEach(c => console.log(`[Car #${c.id}] image_url:`, c.image_url));
+  const grid = document.getElementById('cars-grid');
+  if(!list.length){
+    grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><i class="fa-solid fa-car"></i><p>No cars match your filters.</p></div>';
+    return;
+  }
+  grid.innerHTML = list.map(c => {
+    const avail = !!c.available;
+    return `
+    <div class="car-card ${avail?'':'unavailable'}">
+      <div class="car-img-wrap">
+        <img class="car-img" src="${imgSrc(c.image_url)}"
+             alt="${c.brand} ${c.model}"
+             onerror="imgErr(this,'${c.brand} ${c.model}')"/>
+        <div class="car-img-ph" style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;flex-direction:column;gap:.4rem;background:var(--surface2)">
+          <i class="fa-solid fa-car" style="font-size:2rem;color:var(--muted2)"></i>
+          <span style="font-size:.75rem;color:var(--muted)"></span>
+        </div>
+        <span class="car-avail-badge ${avail?'yes':'no'}">${avail?'✓ Available':'✗ Booked'}</span>
+      </div>
+      <div class="car-body">
+        <div class="car-name">${c.brand} ${c.model}</div>
+        <div class="car-meta-row">
+          <span class="car-meta-item"><i class="fa-solid fa-calendar-days"></i>${c.year}</span>
+          <span class="car-meta-item"><i class="fa-solid fa-gas-pump"></i>${c.fuel_type}</span>
+          <span class="car-meta-item"><i class="fa-solid fa-users"></i>${c.seats} seats</span>
+          <span class="car-meta-item" style="cursor:${c.lat&&c.lng?'pointer':'default'}" onclick="${c.lat&&c.lng?'showCarMap('+c.id+')':''}" title="${c.lat&&c.lng?'Click to view on Google Maps':''}">
+            <i class="fa-solid fa-location-dot" style="color:${c.lat&&c.lng?'var(--gold)':'var(--muted2)'}"></i>${c.pickup_location}${c.lat&&c.lng?'<i class="fa-brands fa-google" style="font-size:.65rem;color:#4285f4;margin-left:.3rem" title="Google Maps available"></i>':''}
+          </span>
+        </div>
+        <div class="car-tags">
+          <span class="tag">${c.fuel_type}</span>
+          <span class="tag">${c.seats} Seats</span>
+          <span class="tag">${c.year}</span>
+        </div>
+        ${c.description ? `<div class="car-desc">${c.description}</div>` : '<div class="car-desc"></div>'}
+        <div class="car-footer">
+          <div class="car-price">${fmt(c.price_per_day)}<small>/day</small></div>
+          ${isLoggedIn() && isUser()
+            ? (avail
+                ? `<button class="btn-rent" onclick="openBook(${c.id})">Rent Now</button>`
+                : `<button class="btn-rent" disabled>Not Available</button>`)
+            : `<button class="btn-rent" onclick="openM('login')" ${isAdmin()?'disabled':''} title="${isAdmin()?'Admin view':'Login to rent'}">${isAdmin()?'Admin View':'Login to Rent'}</button>`
+          }
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  // Store all car data by id for openBook to access
+  window._carsById = {};
+  list.forEach(function(c){ window._carsById[c.id] = c; });
+}
+
+function filterCars(){
+  const q     = document.getElementById('f-search').value.toLowerCase();
+  const fuel  = document.getElementById('f-fuel').value;
+  const price = document.getElementById('f-price').value;
+  const avail = document.getElementById('f-avail').value;
+  const out = allCars.filter(c => {
+    if(q && !`${c.brand} ${c.model}`.toLowerCase().includes(q)) return false;
+    if(fuel && c.fuel_type !== fuel) return false;
+    if(price){
+      const [lo,hi] = price.split('-').map(Number);
+      if(c.price_per_day < lo || c.price_per_day > hi) return false;
+    }
+    if(avail === '1' && !c.available) return false;
+    return true;
+  });
+  renderCars(out);
+}
+
+/* ── BOOK CAR ────────────────────────────────────────────────────────────── */
+/* ─── car state ────────────────────────────────────────────────────────── */
+let _bookMap = null, _mapModal = null;
+let _payMethod = 'card', _payWallet = 'paytm';
+let _payCarId = 0, _payStart = '', _payEnd = '', _paymentId = '';
+
+function openBook(carId){
+  if(!isLoggedIn()){ openM('login'); return; }
+  var car = window._carsById && window._carsById[carId];
+  if(!car){ toast('Car data not found','err'); return; }
+  activeCarId = carId;
+  activePPD   = parseFloat(car.price_per_day);
+  document.getElementById('book-car-name').textContent = car.brand+' '+car.model+' — '+fmt(car.price_per_day)+'/day';
+  document.getElementById('price-box').style.display = 'none';
+  var today = new Date().toISOString().split('T')[0];
+  var bs = document.getElementById('b-start'); var be = document.getElementById('b-end');
+  bs.min = today; bs.value = today; be.min = today; be.value = '';
+  document.getElementById('btn-confirm-book').disabled = false;
+  openM('book');
+  // Show pickup location map if coordinates are available
+  setTimeout(function(){
+    var wrap = document.getElementById('book-map-wrap');
+    if(car.lat && car.lng){
+      wrap.style.display = 'block';
+      /* Load Google Maps iframe in the mini map */
+      var embedUrl = 'https://maps.google.com/maps?q='+car.lat+','+car.lng+'&z=15&output=embed&iwloc=near';
+      var dirUrl   = 'https://www.google.com/maps/dir/?api=1&destination='+car.lat+','+car.lng;
+      var frame    = document.getElementById('book-gmap');
+      var loader   = document.getElementById('book-gmap-load');
+      var dirLink  = document.getElementById('book-map-link');
+      if(loader) loader.style.display = 'flex';
+      if(dirLink) dirLink.href = dirUrl;
+      frame.onload = function(){ if(loader) loader.style.display='none'; };
+      frame.src = embedUrl;
+    } else {
+      wrap.style.display = 'none';
+    }
+  }, 200);
+}
+
+/* current coords stored for copyCoords() */
+var _gmapLat = 0, _gmapLng = 0;
+
+function showCarMap(carId){
+  var car = window._carsById && window._carsById[carId];
+  if(!car || !car.lat || !car.lng){
+    toast('No location saved for this car. Admin needs to set it in Edit Car.','err'); return;
+  }
+  openGoogleMapModal(car.lat, car.lng,
+    car.brand+' '+car.model+' — Pickup Location',
+    car.pickup_location);
+}
+
+function openGoogleMapModal(lat, lng, title, addr){
+  _gmapLat = lat; _gmapLng = lng;
+  document.getElementById('map-title').textContent = title;
+  document.getElementById('map-addr').textContent  = addr;
+  document.getElementById('gmap-coords').textContent = lat.toFixed(6)+', '+lng.toFixed(6);
+
+  /* Google Maps embed URL — shows satellite/map with marker, no API key needed */
+  var embedUrl = 'https://maps.google.com/maps?q='+lat+','+lng
+    +'&z=16&output=embed&iwloc=near';
+
+  /* Direct link to open Google Maps with full navigation */
+  var directUrl = 'https://www.google.com/maps?q='+lat+','+lng+'&z=16';
+
+  /* Directions link — opens Google Maps turn-by-turn */
+  var dirUrl = 'https://www.google.com/maps/dir/?api=1&destination='+lat+','+lng;
+
+  document.getElementById('gmap-open-btn').href  = dirUrl;
+  document.getElementById('gmap-share-btn').href = directUrl;
+
+  /* Show loading, then load iframe */
+  document.getElementById('gmap-loading').style.display = 'flex';
+  var frame = document.getElementById('gmap-frame');
+  frame.onload = function(){ document.getElementById('gmap-loading').style.display = 'none'; };
+  frame.src = embedUrl;
+
+  openM('map');
+}
+
+function closeMapModal(){
+  closeM('map');
+  /* Reset iframe to blank to stop Google Maps from consuming resources */
+  setTimeout(function(){
+    document.getElementById('gmap-frame').src = 'about:blank';
+  }, 350);
+}
+
+function copyCoords(){
+  var txt = _gmapLat.toFixed(6)+', '+_gmapLng.toFixed(6);
+  navigator.clipboard.writeText(txt).then(function(){
+    toast('Coordinates copied to clipboard');
+  }).catch(function(){
+    toast(txt); /* show in toast if clipboard not available */
+  });
+}
+
+function proceedToPayment(){
+  var start = document.getElementById('b-start').value;
+  var end   = document.getElementById('b-end').value;
+  if(!start){ toast('Please select a pickup date','err'); return; }
+  if(!end)  { toast('Please select a return date','err'); return; }
+  if(days(start,end) <= 0){ toast('Return date must be after pickup date','err'); return; }
+  var car = window._carsById[activeCarId];
+  var d   = days(start, end);
+  var total = d * activePPD;
+  _payCarId = activeCarId; _payStart = start; _payEnd = end;
+  // Populate payment summary
+  document.getElementById('ps-car').textContent   = car.brand+' '+car.model;
+  document.getElementById('ps-days').textContent  = d+' day'+(d>1?'s':'');
+  document.getElementById('ps-dates').textContent = start+' → '+end;
+  document.getElementById('ps-total').textContent = fmt(total);
+  document.getElementById('pay-subtitle').textContent = car.brand+' '+car.model;
+  closeM('book');
+  showPayStep(1); selPay('card'); openM('payment');
+}
+
+/* ─── Payment helpers ───────────────────────────────────────────────────── */
+function showPayStep(n){
+  [1,2,3].forEach(function(i){
+    document.getElementById('pay-step-'+i).style.display = i===n?'block':'none';
+    document.getElementById('ps'+i).classList.toggle('done', i<=n);
+  });
+}
+function selPay(m){
+  _payMethod = m;
+  ['card','upi','nb','wallet'].forEach(function(x){
+    document.getElementById('pm-'+x).classList.toggle('selected', x===m);
+  });
+}
+function selWallet(w){
+  _payWallet = w;
+  ['paytm','phonepe','gpay'].forEach(function(x){
+    document.getElementById('wl-'+x).classList.toggle('selected', x===w);
+  });
+}
+function payGoStep1(){ showPayStep(1); }
+function payGoStep2(){ showPayStep(2);
+  var lbl={card:'Enter card details',upi:'Enter UPI ID',nb:'Select your bank',wallet:'Choose wallet'};
+  document.getElementById('pay-step2-lbl').textContent = lbl[_payMethod]||'';
+  ['pf-card','pf-upi','pf-nb','pf-wallet'].forEach(function(id){ document.getElementById(id).style.display='none'; });
+  document.getElementById(_payMethod==='nb'?'pf-nb':_payMethod==='upi'?'pf-upi':_payMethod==='wallet'?'pf-wallet':'pf-card').style.display='block';
+}
+function fmtCard(el){ var v=el.value.replace(/\D/g,'').substring(0,16); el.value=v.replace(/(\d{4})/g,'$1 ').trim(); }
+function fmtExp(el){ var v=el.value.replace(/\D/g,''); if(v.length>=2) v=v.substring(0,2)+'/'+v.substring(2,4); el.value=v; }
+
+async function payGoStep3(){
+  // Validate fields
+  if(_payMethod==='card'){
+    var num=(document.getElementById('card-num').value||'').replace(/\s/g,'');
+    if(num.length<16){ toast('Enter valid 16-digit card number','err'); return; }
+    if((document.getElementById('card-cvv').value||'').length<3){ toast('Enter valid CVV','err'); return; }
+    if(!(document.getElementById('card-exp').value||'').includes('/')){ toast('Enter expiry as MM/YY','err'); return; }
+    if(!(document.getElementById('card-name').value||'').trim()){ toast('Enter name on card','err'); return; }
+  } else if(_payMethod==='upi'){
+    if(!(document.getElementById('upi-id').value||'').includes('@')){ toast('Enter valid UPI ID (e.g. name@upi)','err'); return; }
+  } else if(_payMethod==='nb'){
+    if(!document.getElementById('nb-bank').value){ toast('Please select a bank','err'); return; }
+  } else if(_payMethod==='wallet'){
+    if((document.getElementById('wallet-phone').value||'').trim().length<10){ toast('Enter registered mobile number','err'); return; }
+  }
+  showPayStep(3);
+  document.getElementById('pay-processing').style.display='block';
+  document.getElementById('pay-success').style.display='none';
+  document.getElementById('pay-failed').style.display='none';
+  try {
+    // Step 1 — initiate (get payment ID + verify amount)
+    var r1 = await api('/payment/initiate',{method:'POST',body:JSON.stringify({car_id:_payCarId,start_date:_payStart,end_date:_payEnd})});
+    if(!r1.ok) throw new Error(r1.data.error||'Could not initiate payment');
+    _paymentId = r1.data.payment_id;
+    // Simulate processing delay
+    await new Promise(function(res){ setTimeout(res, 1500); });
+    // Step 2 — confirm booking
+    var method = _payMethod + (_payMethod==='wallet'?'_'+_payWallet:'');
+    var r2 = await api('/payment/confirm',{method:'POST',body:JSON.stringify({
+      car_id:_payCarId, start_date:_payStart, end_date:_payEnd,
+      payment_id:_paymentId, payment_status:'success', payment_method:method
+    })});
+    if(!r2.ok) throw new Error(r2.data.error||'Booking confirmation failed');
+    // Success
+    document.getElementById('pay-processing').style.display='none';
+    document.getElementById('pay-success').style.display='block';
+    document.getElementById('pay-bid').textContent = '#'+r2.data.rental_id;
+    document.getElementById('pay-pid').textContent = _paymentId;
+    document.getElementById('pay-amt').textContent = fmt(r2.data.total_price);
+    document.getElementById('pay-success-msg').textContent = 'Booking confirmed for '+r2.data.days+' day'+(r2.data.days>1?'s':'')+'!';
+    loadCars(); // refresh availability
+  } catch(e){
+    document.getElementById('pay-processing').style.display='none';
+    document.getElementById('pay-failed').style.display='block';
+    toast(e.message||'Payment failed','err');
+  }
+}
+
+function calcPrice(){
+  const s = document.getElementById('b-start').value;
+  const e = document.getElementById('b-end').value;
+  const box = document.getElementById('price-box');
+  if(!s || !e){ box.style.display='none'; return; }
+  const d = days(s, e);
+  if(d <= 0){ box.style.display='none'; return; }
+  const total = d * activePPD;
+  document.getElementById('pb-days').textContent = d + ' day' + (d>1?'s':'');
+  document.getElementById('pb-rate').textContent = fmt(activePPD) + '/day';
+  document.getElementById('pb-total').textContent = fmt(total);
+  box.style.display = 'block';
+}
+
+// confirmBook is replaced by proceedToPayment() which opens the payment modal
+function confirmBook(){ proceedToPayment(); }
+
+/* ── MY RENTALS ──────────────────────────────────────────────────────────── */
+async function loadMyRentals(){
+  const body = document.getElementById('my-rentals-body');
+  body.innerHTML = '<div class="loading-wrap"><div class="spinner"></div></div>';
+  const {ok, data} = await api('/my-rentals');
+  if(!ok){
+    body.innerHTML = `<div class="empty-state"><i class="fa-solid fa-plug-circle-xmark"></i><p>${data.error||'Could not load rentals'}</p></div>`;
+    return;
+  }
+  if(!data.length){
+    body.innerHTML = `<div class="empty-state"><i class="fa-solid fa-car-burst"></i><p>You haven't rented any cars yet.<br><a onclick="go('cars')">Browse available cars →</a></p></div>`;
+    return;
+  }
+  const cards = data.map(r => {
+    const d = days(r.start_date, r.end_date);
+    const reviewed = r.has_feedback > 0;
+    return `
+    <div class="rental-card">
+      <div class="rental-img-row">
+        <img class="rental-img" src="${imgSrc(r.image_url)}"
+             alt="${r.brand}" onerror="this.style.display='none'"/>
+        <div class="rental-img-info">
+          <h3>${r.brand} ${r.model} (${r.year})</h3>
+          <p><i class="fa-solid fa-location-dot" style="color:var(--gold)"></i> ${r.pickup_location}</p>
+          <p><i class="fa-solid fa-gas-pump" style="color:var(--gold)"></i> ${r.fuel_type} · ${r.seats} seats</p>
+        </div>
+      </div>
+      <div class="rental-details">
+        <div class="rental-dates">
+          <div class="rental-date-item"><div class="val">${r.start_date}</div><div class="key">Pickup</div></div>
+          <div class="rental-date-item"><div class="val">${r.end_date}</div><div class="key">Return</div></div>
+          <div class="rental-date-item"><div class="val">${d} day${d!==1?'s':''}</div><div class="key">Duration</div></div>
+        </div>
+        <div class="rental-footer">
+          <div class="rental-price">
+            ${fmt(r.total_price)}
+            <small>@ ${fmt(r.price_per_day)}/day</small>
+          </div>
+          <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+            ${r.lat && r.lng ? `
+              <a href="https://www.google.com/maps/dir/?api=1&destination=${r.lat},${r.lng}"
+                target="_blank" rel="noopener"
+                style="display:inline-flex;align-items:center;gap:.35rem;padding:.42rem .9rem;
+                       border-radius:var(--radius-sm);font-size:.8rem;font-weight:700;
+                       background:rgba(66,133,244,.12);color:#4285f4;border:1px solid rgba(66,133,244,.3);
+                       text-decoration:none"
+                title="Get directions to pickup on Google Maps">
+                <i class="fa-brands fa-google"></i> Directions
+              </a>` : ''}
+            ${reviewed
+              ? `<button class="btn-review" disabled><i class="fa-solid fa-check"></i> Reviewed</button>`
+              : `<button class="btn-review" onclick="openReview(${r.id},\'${r.brand} ${r.model}\')"><i class="fa-solid fa-star"></i> Write Review</button>`
+            }
+          </div>
+        </div>div>
+      </div>
+    </div>`;
+  }).join('');
+  body.innerHTML = `<div class="rentals-grid">${cards}</div>`;
+}
+
+/* ── REVIEW ──────────────────────────────────────────────────────────────── */
+function openReview(rentalId, carName){
+  activeRentalId = rentalId;
+  chosenStar = 0;
+  document.getElementById('rev-car-name').textContent = carName;
+  document.getElementById('rev-comment').value = '';
+  document.getElementById('rating-hint').textContent = '';
+  renderStarPicker(0);
+  const btn = document.getElementById('btn-submit-rev');
+  btn.disabled = false; btn.textContent = 'Submit Review';
+  openM('review');
+}
+
+const starLabels = ['','Poor','Fair','Good','Very Good','Excellent'];
+
+function renderStarPicker(n){
+  document.querySelectorAll('.sp-star').forEach((s,i) => {
+    s.classList.toggle('on', i < n);
+  });
+}
+function hStar(n){
+  renderStarPicker(n || chosenStar);
+  document.getElementById('rating-hint').textContent = n ? starLabels[n] : (chosenStar ? starLabels[chosenStar] : '');
+}
+function setStar(n){
+  chosenStar = n;
+  renderStarPicker(n);
+  document.getElementById('rating-hint').textContent = starLabels[n];
+}
+
+async function submitReview(){
+  if(!chosenStar){ toast('Please select a star rating','err'); return; }
+  const comment = document.getElementById('rev-comment').value.trim();
+  const btn = document.getElementById('btn-submit-rev');
+  btn.disabled = true; btn.textContent = 'Submitting…';
+  const {ok, data} = await api('/feedback', {method:'POST',
+    body: JSON.stringify({rental_id: parseInt(activeRentalId), rating: chosenStar, comment})});
+  if(!ok){
+    toast(data.error || 'Could not submit review','err');
+    btn.disabled = false; btn.textContent = 'Submit Review';
+    return;
+  }
+  closeM('review');
+  toast('⭐ Review submitted — thank you!');
+  loadMyRentals();
+}
+
+/* ── PUBLIC REVIEWS ──────────────────────────────────────────────────────── */
+async function loadReviews(){
+  const body = document.getElementById('reviews-body');
+  body.innerHTML = '<div class="loading-wrap"><div class="spinner"></div></div>';
+  const {ok, data} = await api('/feedback');
+  if(!ok || !data.length){
+    body.innerHTML = '<div class="empty-state"><i class="fa-solid fa-comment-slash"></i><p>No reviews yet.</p></div>';
+    return;
+  }
+  const cards = data.map(f => {
+    const d = new Date(f.created_at);
+    const dateStr = d.toLocaleDateString('en-IN', {day:'numeric', month:'short', year:'numeric'});
+    return `
+    <div class="review-card">
+      <div class="stars-row">${starsHtml(f.rating)}</div>
+      <div class="review-text">"${f.comment || 'Great experience overall!'}"</div>
+      <div class="review-meta">
+        <div class="reviewer">
+          <div class="avatar">${f.user_name[0].toUpperCase()}</div>
+          <div>
+            <div class="reviewer-name">${f.user_name}</div>
+            <div class="reviewer-car">${f.brand} ${f.model}</div>
+          </div>
+        </div>
+        <div class="review-date">${dateStr}</div>
+      </div>
+    </div>`;
+  }).join('');
+  body.innerHTML = `<div class="reviews-grid">${cards}</div>`;
+}
+
+/* ── ADMIN SECTION SWITCHER ──────────────────────────────────────────────── */
+function aSection(name, el){
+  document.querySelectorAll('.a-section').forEach(s => s.classList.remove('active'));
+  document.getElementById('as-' + name).classList.add('active');
+  document.querySelectorAll('.a-nav').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  if(name === 'manage-cars')  loadAdminCars();
+  if(name === 'all-rentals')  loadAdminRentals();
+  if(name === 'all-reviews')  loadAdminReviews();
+}
+
+/* ── ADMIN: ADD CAR ──────────────────────────────────────────────────────── */
+/* ── IMAGE HELPERS ───────────────────────────────────────────────────────── */
+// Holds the base64 string of the chosen image file
+let chosenImageBase64 = '';
+
+function previewImage(event){
+  const file = event.target.files[0];
+  if(!file) return;
+  // Check size — base64 bloats by ~33%, keep under 2MB file = ~2.7MB base64
+  if(file.size > 2 * 1024 * 1024){
+    toast('Image too large — please use an image under 2MB','err');
+    event.target.value = '';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = e => {
+    chosenImageBase64 = e.target.result;  // data:image/jpeg;base64,...
+    showPreview(chosenImageBase64);
+    document.getElementById('ac-image').value = '';  // clear URL field
+  };
+  reader.readAsDataURL(file);
+}
+
+function previewFromUrl(url){
+  if(!url){ clearPreview(); return; }
+  chosenImageBase64 = '';  // clear file selection
+  document.getElementById('ac-image-file').value = '';
+  showPreview(url);
+}
+
+function showPreview(src){
+  const box  = document.getElementById('img-upload-box');
+  const ph   = document.getElementById('img-placeholder');
+  const prev = document.getElementById('img-preview');
+  const rm   = document.getElementById('img-remove-btn');
+  prev.src = src;
+  prev.style.display = 'block';
+  ph.style.display   = 'none';
+  rm.style.display   = 'block';
+  box.style.padding  = '.6rem';
+}
+
+function clearPreview(){
+  chosenImageBase64 = '';
+  const ph   = document.getElementById('img-placeholder');
+  const prev = document.getElementById('img-preview');
+  const rm   = document.getElementById('img-remove-btn');
+  const box  = document.getElementById('img-upload-box');
+  prev.src = ''; prev.style.display = 'none';
+  ph.style.display = 'block';
+  rm.style.display = 'none';
+  box.style.padding = '1.5rem';
+}
+
+function removeImage(e){
+  e.stopPropagation();
+  chosenImageBase64 = '';
+  document.getElementById('ac-image-file').value = '';
+  document.getElementById('ac-image').value = '';
+  clearPreview();
+}
+
+// Drag & drop support
+document.addEventListener('DOMContentLoaded', () => {
+  const box = document.getElementById('img-upload-box');
+  if(!box) return;
+  box.addEventListener('dragover', e => { e.preventDefault(); box.classList.add('dragover'); });
+  box.addEventListener('dragleave', () => box.classList.remove('dragover'));
+  box.addEventListener('drop', e => {
+    e.preventDefault(); box.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if(!file || !file.type.startsWith('image/')) return;
+    const dt = new DataTransfer(); dt.items.add(file);
+    const inp = document.getElementById('ac-image-file');
+    inp.files = dt.files;
+    previewImage({target: inp});
+  });
+});
+
+/* ── ADD CAR ──────────────────────────────────────────────────────────────── */
+async function addCar(){
+  const brand    = document.getElementById('ac-brand').value.trim();
+  const model    = document.getElementById('ac-model').value.trim();
+  const year     = document.getElementById('ac-year').value.trim();
+  const price    = document.getElementById('ac-price').value.trim();
+  const location = document.getElementById('ac-location').value.trim();
+  const fuel     = document.getElementById('ac-fuel').value;
+  const seats    = document.getElementById('ac-seats').value;
+  const desc     = document.getElementById('ac-desc').value.trim();
+  const imageUrl = document.getElementById('ac-image').value.trim();
+  const imageFile = document.getElementById('ac-image-file').files[0];
+
+  if(!brand)    { toast('Brand is required','err'); return; }
+  if(!model)    { toast('Model is required','err'); return; }
+  if(!year)     { toast('Year is required','err'); return; }
+  if(!price || parseFloat(price) <= 0){ toast('Enter a valid price','err'); return; }
+  if(!location) { toast('Pickup location is required','err'); return; }
+
+  const submitBtn = document.querySelector('#as-add-car .btn-submit');
+  submitBtn.disabled = true;
+  submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Adding…';
+
+  try {
+    // Use base64 string if file was picked, otherwise use the typed URL
+    const finalImageUrl = chosenImageBase64 || imageUrl;
+
+    // Submit car data as JSON — image is either base64 or a URL string
+    const {ok, data} = await api('/admin/cars', {
+      method: 'POST',
+      body: JSON.stringify({
+        brand, model,
+        year:            parseInt(year),
+        price_per_day:   parseFloat(price),
+        pickup_location: location,
+        lat: document.getElementById('ac-lat').value ? parseFloat(document.getElementById('ac-lat').value) : null,
+        lng: document.getElementById('ac-lng').value ? parseFloat(document.getElementById('ac-lng').value) : null,
+        fuel_type:       fuel,
+        seats:           parseInt(seats) || 5,
+        image_url:       finalImageUrl,
+        description:     desc
+      })
+    });
+
+    if(!ok){ toast(data.error || 'Could not add car','err'); return; }
+
+    toast(`✅ Car added successfully! ID #${data.id}`);
+
+    // Reset form
+    ['brand','model','year','price','location','desc'].forEach(f => {
+      const el = document.getElementById('ac-'+f); if(el) el.value = '';
+    });
+    document.getElementById('ac-image').value = '';
+    document.getElementById('ac-image-file').value = '';
+    document.getElementById('ac-seats').value = '5';
+    chosenImageBase64 = ''; clearPreview();
+    // Reset location map
+    document.getElementById('ac-lat').value = '';
+    document.getElementById('ac-lng').value = '';
+    document.getElementById('ac-map').style.display = 'none';
+    document.getElementById('ac-map-hdr').style.display = 'none';
+    document.getElementById('ac-coords').style.display = 'none';
+    if(window._locMaps && window._locMaps['ac-map']){
+      window._locMaps['ac-map'].remove(); delete window._locMaps['ac-map'];
+    }
+
+  } catch(e){
+    toast('Connection error — is backend running?','err');
+    console.error('[addCar]', e);
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = '<i class="fa-solid fa-circle-plus"></i> Add Car';
+  }
+}
+
+/* ── ADMIN: MANAGE CARS ──────────────────────────────────────────────────── */
+async function loadAdminCars(){
+  const tbody = document.getElementById('admin-cars-body');
+  tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:2.5rem"><div class="spinner" style="margin:auto"></div></td></tr>`;
+  const {ok, data} = await api('/admin/cars');
+  if(!ok){ tbody.innerHTML = `<tr><td colspan="7" style="color:var(--red);text-align:center;padding:2rem">${data.error||'Error'}</td></tr>`; return; }
+  if(!data.length){ tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:2rem">No cars found</td></tr>`; return; }
+  tbody.innerHTML = data.map(c => `
+    <tr>
+      <td>
+        <div style="display:flex;align-items:center;gap:.7rem">
+          <img class="tbl-img" src="${imgSrc(c.image_url)}"
+               onerror="this.style.opacity='.3'" alt="car"/>
+          <div>
+            <strong>${c.brand} ${c.model}</strong>
+            <div style="font-size:.75rem;color:var(--muted)">${c.fuel_type} · ${c.seats} seats · ${c.pickup_location}</div>
+          </div>
+        </div>
+      </td>
+      <td>${c.year}</td>
+      <td style="color:var(--gold);font-weight:700">${fmt(c.price_per_day)}</td>
+      <td style="color:var(--muted);font-size:.82rem">${c.pickup_location}</td>
+      <td style="text-align:center"><span class="pill gold">${c.total_rentals||0} rentals</span></td>
+      <td><span class="pill ${c.available?'green':'red'}">${c.available?'Available':'Rented'}</span></td>
+      <td>
+        <div style="display:flex;gap:.4rem;align-items:center">
+          <button class="btn-sm" onclick="openEditCar(${c.id})" title="Edit car">
+            <i class="fa-solid fa-pen"></i>
+          </button>
+          <button class="btn-del" onclick="deleteCar(${c.id})" title="Delete car">
+            <i class="fa-solid fa-trash"></i>
+          </button>
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+async function deleteCar(id){
+  if(!confirm('Delete this car permanently? This cannot be undone.')) return;
+  const {ok, data} = await api('/admin/cars/'+id, {method:'DELETE'});
+  if(!ok){ toast(data.error||'Delete failed','err'); return; }
+  toast('Car deleted');
+  loadAdminCars();
+}
+
+/* ─── EDIT CAR ──────────────────────────────────────────────────────────── */
+let _editCarBase64 = '';   // stores new base64 image if admin uploads one
+let _editCarTab    = 'url'; // 'url' or 'upload'
+let _editCarOldImg = '';   // current image_url so we can keep it if not changed
+
+async function openEditCar(carId){
+  // Fetch latest car list to get full data
+  const {ok, data} = await api('/admin/cars');
+  if(!ok){ toast('Could not load car data','err'); return; }
+  const car = data.find(c => c.id === carId);
+  if(!car){ toast('Car not found','err'); return; }
+
+  // Populate fields
+  document.getElementById('ec-id').value        = car.id;
+  document.getElementById('ec-brand').value      = car.brand      || '';
+  document.getElementById('ec-model').value      = car.model      || '';
+  document.getElementById('ec-year').value       = car.year       || '';
+  document.getElementById('ec-price').value      = car.price_per_day || '';
+  document.getElementById('ec-fuel').value       = car.fuel_type  || 'Petrol';
+  document.getElementById('ec-seats').value      = car.seats      || 5;
+  document.getElementById('ec-location').value   = car.pickup_location || '';
+  document.getElementById('ec-desc').value       = car.description || '';
+
+  // Image — show existing if it's a URL, keep base64 hidden (too long for input)
+  _editCarOldImg = car.image_url || '';
+  _editCarBase64 = '';
+  document.getElementById('ec-file').value       = '';
+  document.getElementById('ec-file-name').textContent = '';
+  document.getElementById('ec-image-url').value  = _editCarOldImg.startsWith('data:') ? '' : _editCarOldImg;
+
+  // Show preview of current image
+  const prev = document.getElementById('ec-img-preview');
+  if(_editCarOldImg){
+    prev.src = imgSrc(_editCarOldImg);
+    prev.style.display = 'block';
+  } else {
+    prev.src = ''; prev.style.display = 'none';
+  }
+
+  // Reset tab to URL
+  ecSwitchTab('url');
+
+  document.getElementById('edit-car-subtitle').textContent = car.brand + ' ' + car.model;
+  document.getElementById('ec-save-btn').disabled = false;
+  document.getElementById('ec-save-btn').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Save Changes';
+
+  // Load existing coordinates
+  document.getElementById('ec-lat').value = car.lat || '';
+  document.getElementById('ec-lng').value = car.lng || '';
+
+  openM('edit-car');
+
+  // Show existing location on map after modal opens
+  setTimeout(function(){
+    var mapEl   = document.getElementById('ec-map');
+    var hdrEl   = document.getElementById('ec-map-hdr');
+    var coordEl = document.getElementById('ec-coords');
+    if(car.lat && car.lng){
+      mapEl.style.display = 'block';
+      hdrEl.style.display = 'flex';
+      coordEl.style.display = 'block';
+      coordEl.textContent = 'Lat: '+parseFloat(car.lat).toFixed(6)+', Lng: '+parseFloat(car.lng).toFixed(6);
+      if(window._locMaps && window._locMaps['ec-map']){
+        window._locMaps['ec-map'].remove(); delete window._locMaps['ec-map'];
+      }
+      if(!window._locMaps) window._locMaps = {};
+      var m = L.map('ec-map', {zoomControl:true, scrollWheelZoom:false});
+      window._locMaps['ec-map'] = m;
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+        {attribution:'© <a href="https://openstreetmap.org">OpenStreetMap</a>'}).addTo(m);
+      m.setView([car.lat, car.lng], 14);
+      var mk = L.marker([car.lat, car.lng], {draggable:true}).addTo(m);
+      mk.bindPopup('<b>'+car.pickup_location+'</b>').openPopup();
+      mk.on('dragend', function(e){
+        var p = e.target.getLatLng();
+        document.getElementById('ec-lat').value = p.lat.toFixed(7);
+        document.getElementById('ec-lng').value = p.lng.toFixed(7);
+        coordEl.textContent = 'Lat: '+p.lat.toFixed(6)+', Lng: '+p.lng.toFixed(6)+' (adjusted)';
+      });
+    } else {
+      mapEl.style.display = 'none';
+      hdrEl.style.display = 'none';
+      coordEl.style.display = 'none';
+    }
+  }, 350);
+}
+
+function ecSwitchTab(tab){
+  _editCarTab = tab;
+  document.getElementById('ec-panel-url').style.display    = tab==='url'    ? 'block' : 'none';
+  document.getElementById('ec-panel-upload').style.display = tab==='upload' ? 'block' : 'none';
+  document.getElementById('ec-tab-url').classList.toggle('active',    tab==='url');
+  document.getElementById('ec-tab-upload').classList.toggle('active', tab==='upload');
+  if(tab==='url'){
+    // clear file
+    _editCarBase64 = '';
+    document.getElementById('ec-file').value = '';
+    document.getElementById('ec-file-name').textContent = '';
+  } else {
+    // clear url input
+    document.getElementById('ec-image-url').value = '';
+    ecHidePreview();
+  }
+}
+
+function ecPreviewUrl(url){
+  const prev = document.getElementById('ec-img-preview');
+  if(!url || !url.startsWith('http')){ prev.style.display='none'; return; }
+  prev.src = url;
+  prev.onerror = () => { prev.style.display='none'; };
+  prev.onload  = () => { prev.style.display='block'; };
+}
+
+function ecPreviewFile(event){
+  const file = event.target.files[0]; if(!file) return;
+  if(file.size > 2*1024*1024){
+    toast('Image too large — max 2 MB','err');
+    event.target.value=''; return;
+  }
+  const reader = new FileReader();
+  reader.onload = e => {
+    _editCarBase64 = e.target.result;
+    const prev = document.getElementById('ec-img-preview');
+    prev.src = _editCarBase64; prev.style.display = 'block';
+    document.getElementById('ec-file-name').textContent = '📎 ' + file.name + ' (' + (file.size/1024).toFixed(0) + ' KB)';
+  };
+  reader.readAsDataURL(file);
+}
+
+function ecHidePreview(){
+  const prev = document.getElementById('ec-img-preview');
+  prev.src=''; prev.style.display='none';
+}
+
+async function saveEditCar(){
+  const id       = document.getElementById('ec-id').value;
+  const brand    = document.getElementById('ec-brand').value.trim();
+  const model    = document.getElementById('ec-model').value.trim();
+  const year     = document.getElementById('ec-year').value.trim();
+  const price    = document.getElementById('ec-price').value.trim();
+  const location = document.getElementById('ec-location').value.trim();
+  const fuel     = document.getElementById('ec-fuel').value;
+  const seats    = document.getElementById('ec-seats').value;
+  const desc     = document.getElementById('ec-desc').value.trim();
+
+  // Validation
+  if(!brand)   { toast('Brand is required','err');    return; }
+  if(!model)   { toast('Model is required','err');    return; }
+  if(!year)    { toast('Year is required','err');     return; }
+  if(!price || parseFloat(price)<=0){ toast('Enter a valid price','err'); return; }
+  if(!location){ toast('Pickup location required','err'); return; }
+
+  // Determine final image:
+  // 1. New upload (base64) wins
+  // 2. New URL typed in URL tab wins
+  // 3. Otherwise keep existing image
+  let finalImage = _editCarOldImg; // default: keep existing
+  if(_editCarBase64){
+    finalImage = _editCarBase64;
+  } else {
+    const typedUrl = document.getElementById('ec-image-url').value.trim();
+    if(typedUrl) finalImage = typedUrl;
+  }
+
+  const btn = document.getElementById('ec-save-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving…';
+
+  const {ok, data} = await api('/admin/cars/'+id, {
+    method: 'PUT',
+    body: JSON.stringify({
+      brand, model,
+      year:            parseInt(year),
+      price_per_day:   parseFloat(price),
+      pickup_location: location,
+      fuel_type:       fuel,
+      seats:           parseInt(seats) || 5,
+      image_url:       finalImage,
+      description:     desc
+    })
+  });
+
+  btn.disabled = false;
+  btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Save Changes';
+
+  if(!ok){ toast(data.error || 'Could not update car','err'); return; }
+  toast('✅ Car updated successfully!');
+  closeM('edit-car');
+  loadAdminCars();   // refresh table
+  loadCars();        // refresh browse page too
+}
+
+/* ── ADMIN: ALL RENTALS ──────────────────────────────────────────────────── */
+async function loadAdminRentals(){
+  const tbody = document.getElementById('admin-rentals-body');
+  tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:2.5rem"><div class="spinner" style="margin:auto"></div></td></tr>`;
+  const {ok, data} = await api('/admin/rentals');
+  if(!ok){ tbody.innerHTML = `<tr><td colspan="7" style="color:var(--red);text-align:center;padding:2rem">${data.error||'Error'}</td></tr>`; return; }
+  if(!data.length){ tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:2rem">No rentals yet</td></tr>`; return; }
+  tbody.innerHTML = data.map(r => {
+    const d = days(r.start_date, r.end_date);
+    const statusColor = r.status==='active'?'blue':r.status==='completed'?'green':'red';
+    return `
+    <tr>
+      <td>
+        <div style="display:flex;align-items:center;gap:.7rem">
+          <img class="tbl-img" src="${imgSrc(r.image_url)}"
+               onerror="this.style.opacity='.3'" alt="car"/>
+          <div>
+            <strong>${r.brand} ${r.model} (${r.year})</strong>
+            <div style="font-size:.75rem;color:var(--muted)">${r.pickup_location}</div>
+          </div>
+        </div>
+      </td>
+      <td>
+        <strong>${r.user_name}</strong>
+        <div style="font-size:.75rem;color:var(--muted)">${r.user_email}</div>
+      </td>
+      <td style="font-size:.82rem">${r.start_date}</td>
+      <td style="font-size:.82rem">${r.end_date}</td>
+      <td style="text-align:center">${d}</td>
+      <td><div style="color:var(--gold);font-weight:700">${fmt(r.total_price)}</div>
+          ${r.payment_method?`<div style="font-size:.7rem;color:var(--muted)">${r.payment_method}</div>`:''}</td>
+      <td><div style="display:flex;align-items:center;gap:.4rem">
+        <span class="pill ${statusColor}" style="text-transform:capitalize">${r.status}</span>
+        ${r.lat&&r.lng?`<button class="btn-sm" style="padding:.2rem .45rem;font-size:.7rem" onclick="showAdminMap('${r.pickup_location}',${r.lat},${r.lng})"><i class="fa-solid fa-map-pin"></i></button>`:''}
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+/* ── ADMIN: ALL REVIEWS ──────────────────────────────────────────────────── */
+async function loadAdminReviews(){
+  const body = document.getElementById('admin-reviews-body');
+  body.innerHTML = '<div class="loading-wrap"><div class="spinner"></div></div>';
+  const {ok, data} = await api('/admin/feedback');
+  if(!ok){ body.innerHTML = `<p style="color:var(--red);padding:1rem">${data.error||'Error'}</p>`; return; }
+  if(!data.length){ body.innerHTML = '<div class="empty-state"><i class="fa-solid fa-comment-slash"></i><p>No feedback yet.</p></div>'; return; }
+  const cards = data.map(f => {
+    const d = new Date(f.created_at);
+    const dateStr = d.toLocaleDateString('en-IN', {day:'numeric',month:'short',year:'numeric'});
+    const rdays = days(f.start_date, f.end_date);
+    return `
+    <div class="admin-review-card">
+      <div class="arc-head">
+        <div class="arc-stars">${[1,2,3,4,5].map(i=>`<span class="sp-star ${i<=f.rating?'on':''}" style="font-size:1rem">★</span>`).join('')}</div>
+        <span class="arc-date">${dateStr}</span>
+      </div>
+      <div class="arc-comment">"${f.comment||'No comment left'}"</div>
+      <div class="arc-meta">
+        <span><i class="fa-solid fa-user"></i> ${f.user_name} &lt;${f.user_email}&gt;</span>
+        <span><i class="fa-solid fa-car"></i> ${f.brand} ${f.model}</span>
+        <span><i class="fa-solid fa-calendar"></i> ${f.start_date} → ${f.end_date} (${rdays} day${rdays!==1?'s':''})</span>
+        <span><i class="fa-solid fa-indian-rupee-sign"></i> Total paid: ${fmt(f.total_price)}</span>
+      </div>
+    </div>`;
+  }).join('');
+  body.innerHTML = `<div class="admin-reviews-grid">${cards}</div>`;
+}
+
+/* ── ADMIN MAP ───────────────────────────────────────────────────────────── */
+let _adminMap = null;
+function showAdminMap(location, lat, lng){
+  openGoogleMapModal(lat, lng, 'Pickup Location', location);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   LOCATION ENGINE  — 50 Indian cities + Nominatim geocoding + live map
+   ══════════════════════════════════════════════════════════════════════════ */
+
+window._locMaps    = {};   // Leaflet instances keyed by mapId
+window._locTimers  = {};   // debounce timers
+
+/* 50 major Indian cities with verified GPS coordinates */
+const LOC_CITIES = [
+  {n:'Mumbai',           s:'Maharashtra',       lat:19.0760, lng:72.8777},
+  {n:'Delhi',            s:'Delhi',             lat:28.6139, lng:77.2090},
+  {n:'Bangalore',        s:'Karnataka',         lat:12.9716, lng:77.5946},
+  {n:'Hyderabad',        s:'Telangana',         lat:17.3850, lng:78.4867},
+  {n:'Chennai',          s:'Tamil Nadu',        lat:13.0827, lng:80.2707},
+  {n:'Kolkata',          s:'West Bengal',       lat:22.5726, lng:88.3639},
+  {n:'Pune',             s:'Maharashtra',       lat:18.5204, lng:73.8567},
+  {n:'Ahmedabad',        s:'Gujarat',           lat:23.0225, lng:72.5714},
+  {n:'Jaipur',           s:'Rajasthan',         lat:26.9124, lng:75.7873},
+  {n:'Surat',            s:'Gujarat',           lat:21.1702, lng:72.8311},
+  {n:'Lucknow',          s:'Uttar Pradesh',     lat:26.8467, lng:80.9462},
+  {n:'Kanpur',           s:'Uttar Pradesh',     lat:26.4499, lng:80.3319},
+  {n:'Nagpur',           s:'Maharashtra',       lat:21.1458, lng:79.0882},
+  {n:'Indore',           s:'Madhya Pradesh',    lat:22.7196, lng:75.8577},
+  {n:'Thane',            s:'Maharashtra',       lat:19.2183, lng:72.9781},
+  {n:'Bhopal',           s:'Madhya Pradesh',    lat:23.2599, lng:77.4126},
+  {n:'Visakhapatnam',    s:'Andhra Pradesh',    lat:17.6868, lng:83.2185},
+  {n:'Patna',            s:'Bihar',             lat:25.5941, lng:85.1376},
+  {n:'Vadodara',         s:'Gujarat',           lat:22.3072, lng:73.1812},
+  {n:'Ghaziabad',        s:'Uttar Pradesh',     lat:28.6692, lng:77.4538},
+  {n:'Ludhiana',         s:'Punjab',            lat:30.9010, lng:75.8573},
+  {n:'Agra',             s:'Uttar Pradesh',     lat:27.1767, lng:78.0081},
+  {n:'Nashik',           s:'Maharashtra',       lat:19.9975, lng:73.7898},
+  {n:'Meerut',           s:'Uttar Pradesh',     lat:28.9845, lng:77.7064},
+  {n:'Rajkot',           s:'Gujarat',           lat:22.3039, lng:70.8022},
+  {n:'Coimbatore',       s:'Tamil Nadu',        lat:11.0168, lng:76.9558},
+  {n:'Kochi',            s:'Kerala',            lat: 9.9312, lng:76.2673},
+  {n:'Chandigarh',       s:'Punjab',            lat:30.7333, lng:76.7794},
+  {n:'Guwahati',         s:'Assam',             lat:26.1445, lng:91.7362},
+  {n:'Thiruvananthapuram',s:'Kerala',           lat: 8.5241, lng:76.9366},
+  {n:'Amritsar',         s:'Punjab',            lat:31.6340, lng:74.8723},
+  {n:'Jodhpur',          s:'Rajasthan',         lat:26.2389, lng:73.0243},
+  {n:'Mysuru',           s:'Karnataka',         lat:12.2958, lng:76.6394},
+  {n:'Ranchi',           s:'Jharkhand',         lat:23.3441, lng:85.3096},
+  {n:'Mangaluru',        s:'Karnataka',         lat:12.9141, lng:74.8560},
+  {n:'Udaipur',          s:'Rajasthan',         lat:24.5854, lng:73.7125},
+  {n:'Varanasi',         s:'Uttar Pradesh',     lat:25.3176, lng:82.9739},
+  {n:'Navi Mumbai',      s:'Maharashtra',       lat:19.0330, lng:73.0297},
+  {n:'Aurangabad',       s:'Maharashtra',       lat:19.8762, lng:75.3433},
+  {n:'Madurai',          s:'Tamil Nadu',        lat: 9.9252, lng:78.1198},
+  {n:'Pimpri-Chinchwad', s:'Maharashtra',       lat:18.6279, lng:73.8009},
+  {n:'Goa',              s:'Goa',               lat:15.2993, lng:74.1240},
+  {n:'Shimla',           s:'Himachal Pradesh',  lat:31.1048, lng:77.1734},
+  {n:'Dehradun',         s:'Uttarakhand',       lat:30.3165, lng:78.0322},
+  {n:'Jammu',            s:'J & K',             lat:32.7266, lng:74.8570},
+  {n:'Srinagar',         s:'J & K',             lat:34.0837, lng:74.7973},
+  {n:'Jabalpur',         s:'Madhya Pradesh',    lat:23.1815, lng:79.9864},
+  {n:'Raipur',           s:'Chhattisgarh',      lat:21.2514, lng:81.6296},
+  {n:'Kota',             s:'Rajasthan',         lat:25.2138, lng:75.8648},
+  {n:'Bhubaneswar',      s:'Odisha',            lat:20.2961, lng:85.8245},
+];
+
+/**
+ * locInput — called on input event of any location field
+ * @param {HTMLInputElement} inp   – the input element
+ * @param {string} dropId          – id of the dropdown container
+ * @param {string} latId, lngId    – hidden lat/lng inputs
+ * @param {string} mapId           – the map div id
+ * @param {string} hdrId           – the "Live Preview" label id
+ * @param {string} coordId         – the coords paragraph id
+ */
+function locInput(inp, dropId, latId, lngId, mapId, hdrId, coordId){
+  const val  = inp.value.trim();
+  const drop = document.getElementById(dropId);
+  if(!val || val.length < 2){ drop.style.display = 'none'; return; }
+  const q = val.toLowerCase();
+
+  // Search the local city list first (instant, no network)
+  const matches = LOC_CITIES.filter(c =>
+    c.n.toLowerCase().startsWith(q) ||
+    c.s.toLowerCase().includes(q)   ||
+    (c.n + ' ' + c.s).toLowerCase().includes(q)
+  ).slice(0, 8);
+
+  if(matches.length){
+    drop.innerHTML = matches.map(c => {
+      const label = c.n + ', ' + c.s;
+      return `<div class="loc-item"
+        onclick="locPick(${c.lat},${c.lng},'${label.replace(/'/g,'')}','${dropId}','${latId}','${lngId}','${mapId}','${hdrId}','${coordId}')">
+        <i class="fa-solid fa-location-dot"></i>
+        <div>${label}</div>
+      </div>`;
+    }).join('');
+    drop.style.display = 'block';
+  } else {
+    // Fall back to Nominatim (free geocoding, no API key)
+    drop.innerHTML = '<div class="loc-searching"><i class="fa-solid fa-spinner fa-spin"></i> Searching…</div>';
+    drop.style.display = 'block';
+    clearTimeout(window._locTimers[dropId]);
+    window._locTimers[dropId] = setTimeout(() =>
+      locNominatim(val, drop, latId, lngId, mapId, hdrId, coordId, dropId), 500);
+  }
+}
+
+async function locNominatim(q, drop, latId, lngId, mapId, hdrId, coordId, dropId){
+  try {
+    const url  = 'https://nominatim.openstreetmap.org/search?format=json&countrycodes=in&limit=6&q=' + encodeURIComponent(q);
+    const res  = await fetch(url, {headers:{'Accept-Language':'en'}});
+    const data = await res.json();
+    if(!data.length){ drop.innerHTML = '<div class="loc-searching">No results found</div>'; return; }
+    drop.innerHTML = data.map(item => {
+      const lat   = parseFloat(item.lat);
+      const lng   = parseFloat(item.lon);
+      const label = item.display_name.split(',').slice(0,3).join(',').trim();
+      const safe  = label.replace(/'/g,'').substring(0, 60);
+      return `<div class="loc-item"
+        onclick="locPick(${lat},${lng},'${safe}','${dropId}','${latId}','${lngId}','${mapId}','${hdrId}','${coordId}')">
+        <i class="fa-solid fa-map-marker-alt"></i>
+        <div>${item.display_name.substring(0, 75)}</div>
+      </div>`;
+    }).join('');
+    drop.style.display = 'block';
+  } catch(e){
+    drop.innerHTML = '<div class="loc-searching">Search unavailable — check internet</div>';
+  }
+}
+
+/**
+ * locPick — runs when user clicks a suggestion
+ * Fills input, stores coordinates, draws live map
+ */
+function locPick(lat, lng, label, dropId, latId, lngId, mapId, hdrId, coordId){
+  const drop   = document.getElementById(dropId);
+  const inp    = drop.previousElementSibling;
+  if(inp && inp.tagName === 'INPUT') inp.value = label;
+  drop.style.display = 'none';
+  document.getElementById(latId).value  = lat;
+  document.getElementById(lngId).value  = lng;
+  // Show coords
+  const coordEl = document.getElementById(coordId);
+  coordEl.textContent = `Lat: ${parseFloat(lat).toFixed(6)}, Lng: ${parseFloat(lng).toFixed(6)}`;
+  coordEl.style.display = 'block';
+  // Draw map
+  locShowMap(lat, lng, label, mapId, hdrId, latId, lngId, coordId);
+}
+
+function locShowMap(lat, lng, label, mapId, hdrId, latId, lngId, coordId){
+  const mapEl = document.getElementById(mapId);
+  const hdrEl = document.getElementById(hdrId);
+  mapEl.style.display = 'block';
+  hdrEl.style.display = 'flex';
+  // Destroy old instance
+  if(window._locMaps[mapId]){ window._locMaps[mapId].remove(); delete window._locMaps[mapId]; }
+  setTimeout(() => {
+    const m = L.map(mapId, {zoomControl:true, scrollWheelZoom:false});
+    window._locMaps[mapId] = m;
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© <a href="https://openstreetmap.org">OpenStreetMap</a>',
+      maxZoom: 19
+    }).addTo(m);
+    m.setView([lat, lng], 15);
+    // Draggable marker — admin can fine-tune exact spot
+    const mk = L.marker([lat, lng], {draggable:true}).addTo(m);
+    mk.bindPopup(`<b>${label}</b><br><small style="color:#888">Drag to set exact pickup point</small>`).openPopup();
+    mk.on('dragend', e => {
+      const p = e.target.getLatLng();
+      document.getElementById(latId).value = p.lat.toFixed(7);
+      document.getElementById(lngId).value = p.lng.toFixed(7);
+      const coordEl = document.getElementById(coordId);
+      coordEl.textContent = `Lat: ${p.lat.toFixed(6)}, Lng: ${p.lng.toFixed(6)} (adjusted)`;
+    });
+  }, 80);
+}
+
+/* Close dropdowns when clicking outside */
+document.addEventListener('click', e => {
+  document.querySelectorAll('.loc-drop').forEach(d => {
+    if(!d.contains(e.target) && d.previousElementSibling !== e.target)
+      d.style.display = 'none';
+  });
+});
+
+/* ── INIT ────────────────────────────────────────────────────────────────── */
+updateNav();
+loadReviews();
+</script>
+</body>
+</html>
